@@ -38,7 +38,8 @@ func build(world: Node, data: MapData) -> void:
 	
 	_build_coal_train()
 	_build_waterfront_craft()
-	_build_vip_convoy()
+	if not OS.has_feature("android"):
+		_build_vip_convoy()
 	_build_city_vignettes()
 
 # ==============================================================================

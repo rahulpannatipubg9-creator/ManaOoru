@@ -1,0 +1,125 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/vehicles/rigid_thar.tscn" id="1_base"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/royal_enfield_continental_gt650/continental_gt650.glb" id="2_model"]
+[ext_resource type="Script" path="res://scripts/player/drivetrain_profile.gd" id="3_drivetrain"]
+[ext_resource type="Script" path="res://scripts/vehicle/motorcycle.gd" id="4_bike"]
+
+[sub_resource type="Resource" id="Drivetrain_gt650"]
+script = ExtResource("3_drivetrain")
+gear_ratios = Array[float]([2.615, 1.813, 1.429, 1.190, 1.040, 0.962])
+reverse_ratio = 3.2
+final_drive = 5.49
+driveline_efficiency = 0.90
+automatic_available = true
+shift_time = 0.18
+idle_rpm = 1200.0
+redline_rpm = 7500.0
+torque_curve = Array[Vector2]([Vector2(1200, 30), Vector2(3000, 46), Vector2(5250, 52), Vector2(7000, 47), Vector2(7500, 42)])
+launch_rpm = 3000.0
+launch_torque_ratio = 1.25
+cylinders = 2
+diesel_clatter = 0.0
+turbo_whine = 0.0
+
+[sub_resource type="BoxShape3D" id="Gt650Collision"]
+size = Vector3(0.55, 0.96, 2.04)
+
+[node name="ContinentalGT650" instance=ExtResource("1_base")]
+script = ExtResource("4_bike")
+drivetrain = SubResource("Drivetrain_gt650")
+vehicle_mass = 202.0
+braking_acceleration = 7.5
+max_drive_acceleration = 4.4
+drag_area = 0.55
+rolling_resistance = 0.015
+suspension_rest_length = 0.565
+suspension_bump_travel = 0.12
+suspension_droop_travel = 0.14
+suspension_frequency = 2.1
+suspension_damping_ratio = 0.86
+center_of_mass_height = 0.38
+wheel_radius = 0.335
+tyre_friction = 1.9
+tyre_cornering_stiffness = 23.0
+max_steer_angle = 0.48
+high_speed_steer_share = 0.45
+steer_rate = 2.6
+steer_return_rate = 3.4
+countersteer_assist = 0.0
+throttle_rise_rate = 3.5
+cornering_acceleration_limit = 5.8
+bank_independent_suspension = true
+straight_line_yaw_damping = 9.0
+pushback_speed = 1.15
+rear_wheel_drive = true
+seat_hip = Vector3(0, 0.824, -0.31)
+pedal_point = Vector3(0, 0.26, -0.04)
+left_hand_grip = Vector3(0.315, 0.93, 0.31)
+right_hand_grip = Vector3(-0.315, 0.93, 0.31)
+entry_half_width = 0.42
+rider_foot_half_width = 0.22
+body_mesh_name = ""
+front_wheel_mesh_name = "GT_Front"
+rear_wheel_mesh_name = "GT_Rear"
+steering_node_name = "GT_Steering_Assembly"
+handlebars_position = Vector3(0, 0.93, 0.40)
+wheel_visual_roll = -1.57079632679
+wheel_visual_offset = Vector3(0, -0.025, 0)
+metadata/kind = "motorcycle"
+
+[node name="Chassis" parent="." index="0"]
+position = Vector3(0, 0, 0)
+visible = true
+
+[node name="Thar" parent="Chassis" index="0"]
+visible = false
+
+[node name="FrontLeftWheel" parent="." index="1"]
+position = Vector3(-0.025, 0.33, 0.699)
+visible = true
+
+[node name="Tyre" parent="FrontLeftWheel" index="0"]
+visible = false
+
+[node name="FrontRightWheel" parent="." index="2"]
+position = Vector3(0.025, 0.33, 0.699)
+visible = false
+
+[node name="RearLeftWheel" parent="." index="3"]
+position = Vector3(-0.025, 0.33, -0.699)
+visible = true
+
+[node name="Tyre" parent="RearLeftWheel" index="0"]
+visible = false
+
+[node name="RearRightWheel" parent="." index="4"]
+position = Vector3(0.025, 0.33, -0.699)
+visible = false
+
+[node name="FrontLeftHub" parent="." index="5"]
+visible = false
+
+[node name="FrontRightHub" parent="." index="6"]
+visible = false
+
+[node name="RearLeftHub" parent="." index="7"]
+visible = false
+
+[node name="RearRightHub" parent="." index="8"]
+visible = false
+
+[node name="CollisionShape3D" parent="." index="9"]
+position = Vector3(0, 0.57, 0)
+shape = SubResource("Gt650Collision")
+
+[node name="CameraPivot" parent="." index="10"]
+stabilized_vehicle_mount = true
+steady_vehicle_chase = true
+chase_delay = 0.45
+speed_fov_boost = 6.0
+position = Vector3(0, 1.15, 0)
+first_person_offset = Vector3(0, 1.42, -0.18)
+
+[node name="BikeModel" parent="." index="11" instance=ExtResource("2_model")]
+position = Vector3(0, 0, 0)

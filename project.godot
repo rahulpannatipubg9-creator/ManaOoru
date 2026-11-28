@@ -16,10 +16,10 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 config/name="MANA OORU"
 config/description="MANA OORU - 3D Exploration Prototype"
-run/main_scene="res://scenes/main.tscn"
-run/main_scene.android="res://scenes/performance/android_probe_boot.tscn"
+run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://assets/mana_ooru_icon.svg"
+run/main_scene.pad7_benchmark="res://scenes/performance/android_probe_boot.tscn"
 
 [audio]
 
@@ -33,6 +33,7 @@ window/size/mode=3
 window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
+window/stretch/mode.macos="viewport"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
 
@@ -237,6 +238,7 @@ pause={
 [input_devices]
 
 sensors/enable_gyroscope=true
+pointing/emulate_touch_from_mouse=true
 pointing/emulate_mouse_from_touch=false
 
 [physics]
@@ -251,5 +253,9 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_s3tc_bptc=true
 textures/vram_compression/import_etc2_astc=true
+lights_and_shadows/directional_shadow/size.mobile=1024
+scaling_3d/mode=1
+scaling_3d/fsr_sharpness=0.2
 environment/defaults/default_clear_color=Color(0.38, 0.68, 0.88, 1)
 renderer/rendering_method.driver="opengl3"
+scaling_3d/scale.mobile=0.65

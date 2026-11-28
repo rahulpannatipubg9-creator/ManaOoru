@@ -5,7 +5,7 @@ extends Node3D
 ## Allows immediate testing of high-speed vehicle driving, collisions, barriers, and river views.
 
 const BRIDGE_SCENE := preload("res://Godavarikhani_Bridge_3D/Godavarikhani_Bridge.glb")
-const THAR_SCENE := preload("res://scenes/vehicles/rigid_thar.tscn")
+const THAR_SCENE_PATH := "res://scenes/vehicles/rigid_thar.tscn"
 const PORSCHE_SCENE := preload("res://scenes/vehicles/porsche_911.tscn")
 
 var driven_vehicle: RigidVehicle
@@ -61,12 +61,16 @@ func _ready() -> void:
 	# Local North carriageway center is local Z = -6.75 (maps to world X = -6.75)
 	# South Abutment is at local X = -550 (maps to world Z = +550)
 	var spawn_pos := Vector3(-6.75, 12.6, 530.0)
-	driven_vehicle = spawn_vehicle(THAR_SCENE, spawn_pos, deg_to_rad(180.0), true)
+	var scene := PORSCHE_SCENE if OS.has_feature("android") else load(THAR_SCENE_PATH) as PackedScene
+	driven_vehicle = spawn_vehicle(scene, spawn_pos, deg_to_rad(180.0), true)
 
 	# Add on-screen UI hint
 	var canvas := CanvasLayer.new()
 	var label := Label.new()
-	label.text = "GODAVARI RIVER BRIDGE (1,100 METRES)\nWASD: Drive | Space: Handbrake | R: Reset | 1: Thar | 2: Porsche | M: Full City Game"
+	label.text = "GODAVARI RIVER BRIDGE (1,100 METRES)\nWASD: Drive | Space: Handbrake | R: Reset"
+	if not OS.has_feature("android"):
+		label.text += " | 1: Thar | 2: Porsche"
+	label.text += " | M: Full City Game"
 	label.position = Vector2(24, 24)
 	label.add_theme_font_size_override("font_size", 18)
 	label.add_theme_color_override("font_color", Color.WHITE)
@@ -99,8 +103,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.keycode == KEY_R and driven_vehicle:
 		driven_vehicle.recover_vehicle()
-	elif event.keycode == KEY_1:
-		_switch_vehicle(THAR_SCENE)
+	elif event.keycode == KEY_1 and not OS.has_feature("android"):
+		_switch_vehicle(load(THAR_SCENE_PATH) as PackedScene)
 	elif event.keycode == KEY_2:
 		_switch_vehicle(PORSCHE_SCENE)
 	elif event.keycode == KEY_M:

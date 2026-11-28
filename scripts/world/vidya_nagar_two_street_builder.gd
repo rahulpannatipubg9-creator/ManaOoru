@@ -10,7 +10,6 @@ const PHOTO_SEQUENCE_PATH := "res://data/local/vidyanagar2_photo_sequence.json"
 const VISIBILITY_DISTANCE := 220.0
 const IMPOSTOR_TEXTURE := preload("res://assets/textures/trees/broadleaf_impostor.png")
 const BANANA_TREE_SCENE := preload("res://assets/models/foliage/banana_tree.glb")
-const SUV_SCENE := preload("res://assets/models/suv_4x4/suv_4x4_complete.glb")
 ## Keep the authored photo-reference houses behind the mapped residential
 ## carriageway.  Their porches are part of the frontage, so the clearance is
 ## measured from the outer porch edge rather than only from the wall body.
@@ -515,10 +514,11 @@ func _add_banana_tree(world: Node, map_pos: Vector2, rot_y: float = 0.0, scale_f
 
 ## Adds a parked SUV 4x4 in residential driveway
 func _add_parked_suv(world: Node, map_pos: Vector2, yaw: float) -> void:
-	if not SUV_SCENE:
+	if OS.has_feature("android"):
 		return
 	var ground: float = float(world.ground_height(map_pos))
-	var suv := SUV_SCENE.instantiate() as Node3D
+	var scene := load("res://assets/models/suv_4x4/suv_4x4_complete.glb") as PackedScene
+	var suv := scene.instantiate() as Node3D
 	suv.name = "ParkedSUV4x4"
 	suv.position = Vector3(map_pos.x, ground + 0.02, map_pos.y)
 	suv.rotation.y = yaw

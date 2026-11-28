@@ -61,6 +61,12 @@ const MOBILE_HOUSE_VIEW_DISTANCE := 260.0
 ## while reproducing a real district so walls, roofs and collision preserve the
 ## surveyed OSM/Microsoft footprint exactly.
 const USE_DECORATIVE_HOUSE_MODELS := false
+const HOUSE_0758_FOOTPRINT := "osm/way/599290112"
+const HOUSE_0758_MODEL := "res://assets/models/houses/house_0758.glb"
+const HOUSE_0758_FRONT_BEARING := 42.9243345
+const HOUSE_0758_FRONT_WIDTH := 7.578938
+const HOUSE_0758_DEPTH := 13.352619
+const HOUSE_0758_ROOF_HEIGHT := 6.3
 const KIND_FACADE := 0.0
 const KIND_PLAIN := 1.0
 const KIND_ROOF := 2.0
@@ -78,6 +84,7 @@ const BOARD_MAX_WIDTH := 7.5
 const BOARD_ASPECT := 84.0 / 384.0
 const BOARD_OFFSET := 0.05
 const StorefrontAllocator := preload("res://scripts/world/storefront_allocator.gd")
+const FOOTPRINT_CELL := 64.0
 ## Wall finishes the shader can draw (bits 1-2 of the style code in COLOR.a).
 enum Finish { PAINTED, PEELING, BRICK, CONCRETE }
 ## Chajja sunshades over each storey's windows, and awnings over shops.
@@ -95,6 +102,7 @@ const APRON_HEIGHT := 0.45
 var footprints: Array[PackedVector2Array] = []
 ## Called with no arguments, returns the map point to build around first.
 var stream_radius := 650.0
+var compact_streaming := false
 var stream_budget_usec := 2000
 var stream_enabled := true
 var _stream_nodes: Dictionary = {}
@@ -117,6 +125,7 @@ var _tank_mesh: CylinderMesh
 var _main_road_grid: Dictionary = {}
 var _road_grid: Dictionary = {}
 var _house_meshes: Array[Mesh] = []
+var _house_0758_scene: PackedScene
 ## Number of footprints drawn with a detailed house model.
 var house_model_count := 0
 var _resort_timer := 0.0
@@ -129,6 +138,12 @@ var unmounted_board_count := 0
 var storefront_allocator: RefCounted
 var building_metadata: Array[Dictionary] = []
 var _sign_road_grid: Dictionary = {}
+## Corners of each footprint's bounding box: low at index * 2, high at index * 2 + 1.
+var _footprint_bounds := PackedVector2Array()
+## Footprints whose bounding box touches each FOOTPRINT_CELL square.
+var _footprint_grid: Dictionary = {}
+var _board_keys: Dictionary = {}
+var _board_keys_for := -1
 
 func setup(data: MapData, is_excluded: Callable) -> void:
 	for task_id: int in _thread_tasks.values():
@@ -143,6 +158,8 @@ func setup(data: MapData, is_excluded: Callable) -> void:
 			cached.free()
 	_chunk_cache.clear()
 	footprints.clear()
+	_footprint_bounds.clear()
+	_footprint_grid.clear()
 	building_metadata.clear()
 	_styles.clear()
 	_chunks.clear()
@@ -153,6 +170,7 @@ func setup(data: MapData, is_excluded: Callable) -> void:
 	_road_grid.clear()
 	_sign_road_grid.clear()
 	measured_height_count = 0
+	_house_0758_scene = null
 	name = "Buildings"
 	_material = ShaderMaterial.new()
 	_material.shader = preload("res://shaders/building.gdshader")
@@ -179,6 +197,7 @@ func setup(data: MapData, is_excluded: Callable) -> void:
 		var document: Variant = JSON.parse_string(FileAccess.get_file_as_string(APPEARANCE_REFERENCES_PATH))
 		if document is Dictionary and document.get("buildings") is Dictionary:
 			appearance_references = document.buildings
+	preload("res://scripts/performance/startup_profile.gd").mark("  setup: head")
 	for building in data.buildings:
 		var points: PackedVector2Array = building.points
 		var area := _signed_area(points)
@@ -189,6 +208,7 @@ func setup(data: MapData, is_excluded: Callable) -> void:
 			points.reverse()
 		var index := footprints.size()
 		footprints.append(points)
+		_index_footprint(index, points)
 		var style := _style_for(points, absf(area), building.tags)
 		var reference_key := "osm/way/%d" % int(building.osm_id) if building.has("osm_id") else ""
 		if reference_key == "osm/way/599330373":
@@ -199,6 +219,8 @@ func setup(data: MapData, is_excluded: Callable) -> void:
 			style.theatre_frontage = true
 		if appearance_references.has(reference_key):
 			style = apply_photo_reference(style, appearance_references[reference_key])
+		if reference_key == HOUSE_0758_FOOTPRINT:
+			_fit_house_0758(points, style)
 		# Keep source use tags separate from the randomly chosen visual finish.
 		var gps := GeoProjection.map_to_lon_lat(_centroid(points))
 		var building_id := "osm/way/%s" % str(building.osm_id) if building.has("osm_id") else "%s@%.8f,%.8f" % [str(building.source), gps[0], gps[1]]
@@ -206,7 +228,7 @@ func setup(data: MapData, is_excluded: Callable) -> void:
 			"tags": building.tags.duplicate(true), "base": style.base, "floors": style.floors,
 			"wall_height": style.get("wall_height", style.floors * FLOOR_HEIGHT + PLINTH),
 			"appearance_evidence": style.get("appearance_evidence", {})})
-		if USE_DECORATIVE_HOUSE_MODELS:
+		if USE_DECORATIVE_HOUSE_MODELS and not style.has("house_0758_transform"):
 			_fit_house_model(points, absf(area), style, building.tags)
 		_styles.append(style)
 		var cell := _cell(_centroid(points))
@@ -214,16 +236,24 @@ func setup(data: MapData, is_excluded: Callable) -> void:
 			_chunks[cell] = PackedInt32Array()
 		_chunks[cell].append(index)
 	_pending.assign(_chunks.keys())
+	preload("res://scripts/performance/startup_profile.gd").mark("  setup: styles loop")
 	_assign_boards()
+	preload("res://scripts/performance/startup_profile.gd").mark("  setup: assign boards")
 	preload("res://scripts/world/user_shop_facades.gd").build(self, data)
-	_add_historical_shop_reference_panels()
+	preload("res://scripts/performance/startup_profile.gd").mark("  setup: user shop facades")
+	# Research notes, not signboards: developer runs only.
+	if "--dev-panels" in OS.get_cmdline_user_args():
+		_add_historical_shop_reference_panels()
+	preload("res://scripts/performance/startup_profile.gd").mark("  setup: historical")
 
 ## True when this real place's name is already on its building's shop front.
 func has_facade_board(place_name: String) -> bool:
-	for mounted_name: String in _board_names:
-		if _sign_name_key(mounted_name) == _sign_name_key(place_name):
-			return true
-	return false
+	if _board_keys_for != _board_names.size():
+		_board_keys_for = _board_names.size()
+		_board_keys.clear()
+		for mounted_name: String in _board_names:
+			_board_keys[_sign_name_key(mounted_name)] = true
+	return _board_keys.has(_sign_name_key(place_name))
 
 ## Count of real names drawn on building fronts.
 func facade_board_count() -> int:
@@ -233,6 +263,7 @@ func facade_board_count() -> int:
 func _assign_boards() -> void:
 	facade_mounts.clear()
 	_board_names.clear()
+	_board_keys_for = -1
 	unmounted_board_count = 0
 	for style in _styles:
 		style.erase("boards")
@@ -256,6 +287,7 @@ func _assign_boards() -> void:
 	var reasons := {}
 	for record: Dictionary in storefront_allocator.unplaced:
 		reasons[record.reason] = int(reasons.get(record.reason, 0)) + 1
+	preload("res://scripts/performance/startup_profile.gd").mark("    boards: allocate")
 	var report := {"businesses": storefront_allocator.businesses, "storefronts": storefront_allocator.units,
 		"assignments": storefront_allocator.assignments, "unplaced": storefront_allocator.unplaced, "reasons": reasons}
 	var file := FileAccess.open("user://signage_placement_report.json", FileAccess.WRITE)
@@ -270,13 +302,33 @@ func _assign_boards() -> void:
 func _sign_clear_of_buildings(a: Vector2, b: Vector2, normal: Vector2) -> bool:
 	var aa := a + normal * BOARD_OFFSET
 	var bb := b + normal * BOARD_OFFSET
-	for footprint in footprints:
-		if Geometry2D.is_point_in_polygon(aa, footprint) or Geometry2D.is_point_in_polygon(bb, footprint):
-			return false
-		for edge in footprint.size():
-			if Geometry2D.segment_intersects_segment(aa, bb, footprint[edge], footprint[(edge + 1) % footprint.size()]) != null:
-				return false
+	var low := aa.min(bb)
+	var high := aa.max(bb)
+	for x in range(floori(low.x / FOOTPRINT_CELL), floori(high.x / FOOTPRINT_CELL) + 1):
+		for y in range(floori(low.y / FOOTPRINT_CELL), floori(high.y / FOOTPRINT_CELL) + 1):
+			for index: int in _footprint_grid.get(Vector2i(x, y), PackedInt32Array()):
+				var footprint := footprints[index]
+				if Geometry2D.is_point_in_polygon(aa, footprint) or Geometry2D.is_point_in_polygon(bb, footprint):
+					return false
+				for edge in footprint.size():
+					if Geometry2D.segment_intersects_segment(aa, bb, footprint[edge], footprint[(edge + 1) % footprint.size()]) != null:
+						return false
 	return true
+
+func _index_footprint(index: int, points: PackedVector2Array) -> void:
+	var low := points[0]
+	var high := low
+	for point in points:
+		low = low.min(point)
+		high = high.max(point)
+	_footprint_bounds.append(low)
+	_footprint_bounds.append(high)
+	for x in range(floori(low.x / FOOTPRINT_CELL), floori(high.x / FOOTPRINT_CELL) + 1):
+		for y in range(floori(low.y / FOOTPRINT_CELL), floori(high.y / FOOTPRINT_CELL) + 1):
+			var cell := Vector2i(x, y)
+			if not _footprint_grid.has(cell):
+				_footprint_grid[cell] = PackedInt32Array()
+			_footprint_grid[cell].append(index)
 
 func _sign_clear_of_roads(a: Vector2, b: Vector2, normal: Vector2) -> bool:
 	if not _sign_clear_of_buildings(a, b, normal):
@@ -370,7 +422,12 @@ func is_clear(point: Vector2, radius: float) -> bool:
 	var center := _cell(point)
 	for x in range(center.x - 1, center.x + 2):
 		for y in range(center.y - 1, center.y + 2):
-			for index in _chunks.get(Vector2i(x, y), PackedInt32Array()):
+			for index: int in _chunks.get(Vector2i(x, y), PackedInt32Array()):
+				# Outside the box widened by radius, a footprint can neither hold nor touch the circle.
+				var low := _footprint_bounds[index * 2]
+				var high := _footprint_bounds[index * 2 + 1]
+				if point.x < low.x - radius or point.x > high.x + radius or point.y < low.y - radius or point.y > high.y + radius:
+					continue
 				var footprint := footprints[index]
 				if Geometry2D.is_point_in_polygon(point, footprint):
 					return false
@@ -419,8 +476,10 @@ func _process(delta: float) -> void:
 		_start_worker_chunk(cell)
 
 func _refresh_stream(center: Vector2) -> void:
-	var load_distance := stream_radius + CHUNK_SIZE
-	var unload_distance := load_distance + CHUNK_SIZE * 2.0
+	var is_mobile := compact_streaming or OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
+	var load_distance := stream_radius + CHUNK_SIZE * (0.5 if is_mobile else 1.0)
+	var unload_distance := load_distance + CHUNK_SIZE * (0.75 if is_mobile else 2.0)
+	var max_cached := 6 if is_mobile else MAX_CACHED_CHUNKS
 	_pending = _pending.filter(func(cell: Vector2i) -> bool:
 		return not _built.has(cell) and not _thread_tasks.has(cell) and _cell_center(cell).distance_to(center) <= load_distance)
 	var origin := _cell(center)
@@ -437,7 +496,7 @@ func _refresh_stream(center: Vector2) -> void:
 			_stream_nodes.erase(cell)
 			_built.erase(cell)
 			_chunk_cache[cell] = chunk
-			if _chunk_cache.size() > MAX_CACHED_CHUNKS:
+			while _chunk_cache.size() > max_cached:
 				var oldest: Vector2i = _chunk_cache.keys()[0]
 				var evicted: Node = _chunk_cache[oldest]
 				_chunk_cache.erase(oldest)
@@ -483,6 +542,8 @@ func _worker_mesh_chunk(cell: Vector2i, data: Dictionary) -> void:
 	var houses: Array[Array] = data.houses
 	for index in _chunks[cell]:
 		var style: Dictionary = _styles[index]
+		if style.has("house_0758_transform"):
+			continue # The imported scene supplies both the render mesh and collision.
 		if style.has("house"):
 			var hidden := MeshSurface.new()
 			_append_building(hidden, footprints[index], style, tanks)
@@ -527,6 +588,13 @@ func _commit_chunk(cell: Vector2i, surface: MeshSurface, tanks: Array[Transform3
 			var facade := preload("res://scripts/world/ashok_theatre_facade.gd").build(mount.wall_a,mount.wall_b,mount.normal,building_metadata[mount.building_index].base)
 			chunk.add_child(facade)
 	for index in _chunks[cell]:
+		if _styles[index].has("house_0758_transform"):
+			var house := _house_0758_scene.instantiate() as Node3D
+			house.name = "House0758"
+			house.transform = _styles[index].house_0758_transform
+			for geometry: GeometryInstance3D in house.find_children("*", "GeometryInstance3D", true, false):
+				geometry.visibility_range_end = stream_radius
+			chunk.add_child(house)
 		if str(building_metadata[index].id).trim_suffix(".0") == preload("res://scripts/world/cinema_poster_wall.gd").BUILDING_ID:
 			chunk.add_child(preload("res://scripts/world/cinema_poster_wall.gd").build(footprints[index], building_metadata[index].base))
 	var mesh_instance := MeshInstance3D.new()
@@ -794,6 +862,36 @@ static func apply_photo_reference(style: Dictionary, reference: Dictionary) -> D
 	style.appearance_evidence.merge(prior)
 	style.appearance_evidence["photo_reference"] = reference.duplicate(true)
 	return style
+
+## Fit the measured model to its source frontage at the existing building base.
+func _fit_house_0758(points: PackedVector2Array, style: Dictionary) -> void:
+	if points.size() != 4 or not ResourceLoader.exists(HOUSE_0758_MODEL):
+		return
+	var bearing := deg_to_rad(HOUSE_0758_FRONT_BEARING)
+	var facing := Vector2(sin(bearing), -cos(bearing))
+	for i in points.size():
+		var a := points[i]
+		var b := points[(i + 1) % points.size()]
+		var edge := b - a
+		var outward := Vector2(edge.y, -edge.x).normalized()
+		if facing.dot(outward) < 0.9999 or absf(edge.length() - HOUSE_0758_FRONT_WIDTH) > 0.01:
+			continue
+		var midpoint := (a + b) * 0.5
+		var depth := 0.0
+		for point in points:
+			depth = maxf(depth, (midpoint - point).dot(outward))
+		if absf(depth - HOUSE_0758_DEPTH) > 0.01:
+			return
+		_house_0758_scene = load(HOUSE_0758_MODEL) as PackedScene
+		if _house_0758_scene == null:
+			return
+		var front := Vector3(outward.x, 0.0, outward.y)
+		var pivot := GeoProjection.map_to_world(midpoint - outward * HOUSE_0758_DEPTH * 0.5, style.base)
+		style.house_0758_transform = Transform3D(Basis(Vector3.UP.cross(front), Vector3.UP, front), pivot)
+		style.floors = 2
+		style.wall_height = HOUSE_0758_ROOF_HEIGHT
+		style.tank = false
+		return
 
 func _load_house_models() -> void:
 	for model in HOUSE_MODELS:

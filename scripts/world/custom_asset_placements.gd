@@ -11,6 +11,19 @@ extends Node3D
 
 const PLACEMENTS_DATA_PATH := "res://data/world/custom_placements.json"
 const DEFAULT_VISIBILITY := 250.0
+const STREAM_IN_DISTANCE := 190.0
+const STREAM_OUT_DISTANCE := 340.0
+const STARTUP_DISTANCE := 100.0
+
+signal vehicle_streamed_in(vehicle: PhysicsBody3D)
+signal vehicle_streamed_out(vehicle: PhysicsBody3D)
+
+var _world: Node3D
+var _streamed: Array[Dictionary] = []
+var _loading: Dictionary = {}
+var _stream_timer := 0.0
+var focus: Callable
+var deferred_vehicle_names: Array[String] = []
 
 var loaded_count := 0
 var spawned_nodes: Array[Node3D] = []
@@ -18,7 +31,8 @@ var spawned_nodes: Array[Node3D] = []
 func _init() -> void:
 	name = "CustomPlacements"
 
-func build(world: Node) -> void:
+func build(world: Node3D, stream_distant_vehicles := false) -> void:
+	_world = world
 	if not FileAccess.file_exists(PLACEMENTS_DATA_PATH):
 		print("CustomAssetPlacements: No custom placements file found. Skipping.")
 		return
@@ -29,16 +43,82 @@ func build(world: Node) -> void:
 		push_warning("CustomAssetPlacements: Invalid JSON format in " + PLACEMENTS_DATA_PATH)
 		return
 	
+	var spawn: Vector3 = world.player_spawn.get("position", Vector3.ZERO) if stream_distant_vehicles else Vector3.ZERO
+	var spawn_point := Vector2(spawn.x, spawn.z)
 	var assets_array: Array = parsed["assets"]
 	for item in assets_array:
 		if not (item is Dictionary):
 			continue
 		var asset_dict: Dictionary = item
+		if stream_distant_vehicles and not asset_dict.get("drivable_scene", "").is_empty():
+			var coordinates: Array = asset_dict.position
+			var point := Vector2(float(coordinates[0]), float(coordinates[2]))
+			var entry := {"data": asset_dict, "point": point, "vehicle": null}
+			_streamed.append(entry)
+			if point.distance_to(spawn_point) > STARTUP_DISTANCE:
+				deferred_vehicle_names.append(str(asset_dict.id))
+			else:
+				entry.vehicle = _spawn_drivable_asset(world, asset_dict, load(asset_dict.drivable_scene) as PackedScene)
+			continue
 		_spawn_asset(world, asset_dict)
-	
+
 	print("CustomAssetPlacements: Successfully spawned %d custom assets into the world." % loaded_count)
 
+func _process(delta: float) -> void:
+	if not focus.is_valid() or _streamed.is_empty():
+		return
+	_stream_timer -= delta
+	if _stream_timer > 0.0:
+		return
+	_stream_timer = 0.20
+	var center: Vector2 = focus.call()
+	if not _loading.is_empty():
+		var path: String = _loading.data.drivable_scene
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			var scene := ResourceLoader.load_threaded_get(path) as PackedScene
+			if scene and center.distance_to(_loading.point) < STREAM_OUT_DISTANCE:
+				var vehicle := _spawn_drivable_asset(_world, _loading.data, scene)
+				_loading.vehicle = vehicle
+				if vehicle:
+					vehicle_streamed_in.emit(vehicle)
+				else:
+					_loading.failed = true
+		else:
+			_loading.failed = true
+			push_warning("Custom vehicle could not be streamed: " + path)
+		_loading = {}
+	var closest: Dictionary = {}
+	var closest_distance := INF
+	for item in _streamed:
+		var vehicle: PhysicsBody3D = item.vehicle
+		var distance := center.distance_to(item.point)
+		if is_instance_valid(vehicle):
+			if distance > STREAM_OUT_DISTANCE and not vehicle.has_meta("player_used") and vehicle.global_position.distance_to(vehicle.respawn_position) < 1.0:
+				vehicle_streamed_out.emit(vehicle)
+				spawned_nodes.erase(vehicle)
+				loaded_count -= 1
+				item.vehicle = null
+				vehicle.queue_free()
+		elif not item.get("failed", false) and distance < closest_distance:
+			var visible_distance := float(item.data.get("visibility_range_end", DEFAULT_VISIBILITY))
+			if distance >= maxf(STREAM_IN_DISTANCE, visible_distance + 35.0):
+				continue
+			closest = item
+			closest_distance = distance
+	if not closest.is_empty():
+		var path: String = closest.data.drivable_scene
+		if ResourceLoader.load_threaded_request(path, "PackedScene") == OK:
+			_loading = closest
+		else:
+			closest.failed = true
+			push_warning("Custom vehicle could not be queued: " + path)
+
 func _spawn_asset(world: Node, data: Dictionary) -> void:
+	if OS.has_feature("android") and data.get("skip_on_android", false):
+		return
 	# On mobile / benchmark devices, do not load heavy distant assets (> 500m) at startup to stay within RAM limits.
 	if OS.has_feature("mobile") or OS.has_feature("pad7_benchmark"):
 		var pos_arr: Array = data.get("position", [0.0, 0.0, 0.0])
@@ -47,14 +127,14 @@ func _spawn_asset(world: Node, data: Dictionary) -> void:
 		if Vector2(map_x, map_z).length() > 500.0:
 			return
 
+	var drivable_path: String = data.get("drivable_scene", "")
+	if not drivable_path.is_empty():
+		_spawn_drivable_asset(world, data, load(drivable_path) as PackedScene)
+		return
+
 	var model_path: String = data.get("model_path", "")
 	if model_path.is_empty() or not (FileAccess.file_exists(model_path) or ResourceLoader.exists(model_path)):
 		push_warning("CustomAssetPlacements: Model path not found: " + model_path)
-		return
-	
-	var drivable_path: String = data.get("drivable_scene", "")
-	if not drivable_path.is_empty():
-		_spawn_drivable_asset(world, data, drivable_path)
 		return
 
 	var scene := load(model_path) as PackedScene
@@ -191,15 +271,14 @@ func _calculate_aabb(root: Node3D) -> AABB:
 
 ## Vehicle scenes own their collision, camera, audio and wheel rigs. Never add
 ## the decorative static collider to a drivable vehicle or it becomes a wall.
-func _spawn_drivable_asset(world: Node, data: Dictionary, scene_path: String) -> void:
-	var scene := load(scene_path) as PackedScene
+func _spawn_drivable_asset(world: Node, data: Dictionary, scene: PackedScene) -> PhysicsBody3D:
 	if scene == null:
-		push_error("CustomAssetPlacements: Missing vehicle scene: " + scene_path)
-		return
+		push_error("CustomAssetPlacements: Missing vehicle scene: " + str(data.get("drivable_scene", "")))
+		return null
 	var vehicle := scene.instantiate() as PhysicsBody3D
 	if vehicle == null:
-		push_error("CustomAssetPlacements: Vehicle root must be a physics body: " + scene_path)
-		return
+		push_error("CustomAssetPlacements: Vehicle root must be a physics body: " + str(data.get("drivable_scene", "")))
+		return null
 	vehicle.name = data.get("id", "custom_vehicle")
 	var coordinates: Array = data.get("position", [0.0, 0.0, 0.0])
 	var x := float(coordinates[0])
@@ -222,3 +301,4 @@ func _spawn_drivable_asset(world: Node, data: Dictionary, scene_path: String) ->
 		(node as GeometryInstance3D).visibility_range_end = float(data.get("visibility_range_end", DEFAULT_VISIBILITY))
 	spawned_nodes.append(vehicle)
 	loaded_count += 1
+	return vehicle

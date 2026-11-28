@@ -1,5 +1,11 @@
 # Importing Models & 3D Asset Pipeline Reference
 
+### Replacing APK files without refreshing the Godot sparse pack (2026-11-10)
+- Android opened the Godot splash and then crashed after reporting a GDScript tokenizer error. APK
+  rewrites had changed asset lengths while leaving the original lengths in `assets/assets.sparsepck`.
+- Refresh the sparse pack's size and MD5 for every replaced asset before aligning and signing.
+  Validate the signed APK on Android because loading the same files from a desktop ZIP skips this index.
+
 This document is the standard operating reference for importing, testing, and placing 3D models into **ManaOoru** (BlenderKit, Sketchfab, CGTrader, custom downloads, or procedural models).
 
 ---
@@ -47,7 +53,7 @@ Every imported model must satisfy these rules before entering the game world:
    - **Ground props, buildings, foliage, vehicles:** Bottom rests at $Z=0$ (ground plane), centered at $(X=0, Y=0)$.
    - **Weapons:** Origin placed at pistol/rifle grip.
    - **Characters:** Origin placed at soles of feet.
-5. **Real-world scale (Meters):** Apply all scale and rotation transforms in Blender ($1.0 = 1\text{ meter}$). glTF exporter handles Y-up automatically; do not counter-rotate in Godot.
+5. **Real-world scale (Meters):** Apply all scale and rotation transforms in Blender ($1.0 = 1\text{ meter}$). glTF exporter handles Y-up automatically; do not counter-rotate in Godot. Never allow models with raw ripped submeshes exceeding bounding thresholds (e.g. `tdm_1.glb` had submeshes exceeding 5,000 meters that covered entire districts in giant clipping slabs). Reject or prune any asset whose submesh AABB exceeds reasonable district building bounds ($>100\text{m}$).
 6. **Standardized PBR Materials:** Ensure Principled BSDF with clean roughness/metallic ranges.
 
 ---
@@ -86,6 +92,22 @@ Custom assets are recorded in [`data/world/custom_placements.json`](file:///User
 ---
 
 ## 5. Entries & Lessons Learned
+
+### Blender Default Cube Cleanup & Orphan Purging (2026-11-10)
+- **Symptom:** Procedural generator scripts or imported models overlapped with the $2\text{m} \times 2\text{m} \times 2\text{m}$ default Blender Cube at $(0, 0, 0)$, leaving stray cubes or orphaned mesh data intersecting the vehicle body.
+- **Cause:** When Blender initializes a default session, the starter cube remains in the primary collection unless explicitly deleted before building primitives, or remains as an orphaned data block (`Mesh: Cube, users=0`).
+- **Rule:** Always purge any objects starting with `"Cube"` and execute an orphan data purge (`bpy.data.meshes.remove(m)` for `users == 0`) before exporting GLBs and saving `.blend` files.
+- **Check:** `tests/test_custom_asset_placements.gd` (42/42 assets pass) and Blender viewport checks confirm zero overlapping cube geometry.
+
+### Procedural Geometry Python Script Asset Ingestion & Godot Import Automation (2026-11-10)
+- **Symptom:** Procedural python geometry scripts in `~/Downloads` (such as `hero_honda_cd100_1998_geometry.py`) failed to run due to Blender 5.2 deprecating `BLENDER_EEVEE_NEXT` in favor of `BLENDER_EEVEE`, and Godot failed to spawn the new GLB during verification tests because `godot --headless --import` does not generate `.import` files for fresh assets.
+- **Cause:** `scanner.py` only recognized binary 3D mesh extensions (`.fbx`, `.blend`, `.glb`), and `pipeline.py` invoked `godot --headless --import` instead of the headless editor import pass.
+- **Rule:** Support `.py` procedural generator scripts in `scanner.py`, auto-executing them in headless Blender to produce standard `.glb` blockouts. Use `[GODOT_PATH, "--headless", "--editor", "--quit"]` in `pipeline.py` to reliably compile and generate `.import` files before running placement tests.
+- **Check:** `tests/test_custom_asset_placements.gd` (42/42 assets pass) and `tests/movement_regression.gd`.
+
+### Android texture reductions preserve scene references (2026-11-10)
+- **Rule:** Run `python3 tools/optimize_android_textures.py INPUT.apk UNSIGNED.apk` with Pillow and the matching Godot version after exporting the Android APK. Align and sign the resulting file. The tool reimports seven smaller textures in an isolated project and replaces their packed payloads at the original resource paths.
+- **Check:** Confirm that the ground arrays still have seven layers, and load the packaged characters, terrain and AK-47. Resize each ground layer independently to prevent adjacent tiles from bleeding into each other.
 
 ### Decimating monolithic arena compounds for zero-lag open-world exploration (2026-11-01)
 - **Symptom:** Community / Sketchfab map compounds (like PUBG/BGMI TDM warehouse arenas) exceed 1.3M - 1.5M triangles, creating severe frame-rate drops or out-of-memory crashes on Apple M1 (8GB) and budget mobile devices when placed in open-world city maps.

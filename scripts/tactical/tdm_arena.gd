@@ -19,11 +19,6 @@ const VIEW_FAR := 260.0
 const FOG_DENSITY := 0.0065
 const FOG_COLOR := Color("#a7b4ba")
 const COVER_SPACING := 18.0
-const COVER_PROPS: Array[String] = [
-	"res://assets/models/market_street/tea_stall.glb",
-	"res://assets/models/market_street/vegetable_cart.glb",
-	"res://assets/models/market_street/parked_scooter.glb",
-]
 
 var zones: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
 var cover_count := 0
@@ -96,7 +91,7 @@ func _build_cover() -> void:
 		var swing := 4.5 if step % 2 == 0 else -4.5
 		_add_barrier(cover, along * offset + side * swing, along)
 		var prop_side := 13.0 if step % 2 == 0 else -13.0
-		_add_prop(cover, along * (offset + 9.0) + side * prop_side, step)
+		_add_barrier(cover, along * (offset + 9.0) + side * prop_side, along)
 		offset += COVER_SPACING
 		step += 1
 	# The junction itself gets a few low walls so the centre is contested, not a plaza.
@@ -130,45 +125,12 @@ func _add_barrier(parent: Node3D, flat: Vector3, facing: Vector3) -> void:
 	body.rotation.y = atan2(facing.x, facing.z)
 	cover_count += 1
 
-func _add_prop(parent: Node3D, flat: Vector3, index: int) -> void:
-	var point := Vector2(flat.x, flat.z)
-	if _in_spawn_zone(flat) or not _is_free(point, 1.8):
-		return
-	var scene := load(COVER_PROPS[index % COVER_PROPS.size()]) as PackedScene
-	if scene == null:
-		return
-	var prop := scene.instantiate() as Node3D
-	var body := StaticBody3D.new()
-	body.name = "Prop%d" % cover_count
-	parent.add_child(body)
-	body.add_child(prop)
-	var bounds := _bounds_of(prop)
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = bounds.size.max(Vector3(0.6, 0.6, 0.6))
-	shape.shape = box
-	shape.position = bounds.get_center()
-	body.add_child(shape)
-	body.global_position = Vector3(flat.x, ground_at(point), flat.z)
-	body.rotation.y = float(index) * 0.7
-	cover_count += 1
-
 func _in_spawn_zone(flat: Vector3) -> bool:
 	for team in 2:
 		for zone in zones[team]:
 			if Vector2(zone.x, zone.z).distance_to(Vector2(flat.x, flat.z)) < 7.0:
 				return true
 	return false
-
-static func _bounds_of(root: Node3D) -> AABB:
-	var merged := AABB()
-	var first := true
-	for child in root.find_children("*", "MeshInstance3D", true, false):
-		var mesh_node := child as MeshInstance3D
-		var box := mesh_node.global_transform * mesh_node.get_aabb()
-		merged = box if first else merged.merge(box)
-		first = false
-	return merged
 
 ## A faint red wall and base ring along the 125 m boundary.
 func _build_boundary() -> void:

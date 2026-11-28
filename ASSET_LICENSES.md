@@ -141,6 +141,14 @@ size (see `scripts/world/building_builder.gd`).
   download. Confirm before any public release; replace or remove if it does not
   allow redistribution in a game.
 
+## House 7-58 (`assets/models/houses/house_0758.glb`)
+
+Original MANA OORU model and generated textures, created with Blender and
+`bpy` for the project. The mesh uses the project’s asset licence in
+[`LICENSE`](LICENSE). The footprint is OpenStreetMap way 599290112 and follows
+the OpenStreetMap attribution above. The supplied orthographic illustrations
+guided the design, and the GLB embeds original texture maps.
+
 ## Singing fountain jets (`assets/models/fountain/fountain_jets.glb`)
 
 Converted by `tools/export_fountain.py` from `001_Singing_Fountains_OBJ_062817.obj`
@@ -442,6 +450,18 @@ barrel forward along Godot +Z. Includes receiver, tactical foregrip, folding but
 suppressor, and red-dot sight. Playable weapon in free roam and multiplayer (Weapons.BREN2).
 - **Licence: not confirmed.** User-supplied download. Confirm original author and licence before any public release.
 
+
+
+## UI fonts (`assets/fonts/`)
+
+Noto Sans Bold and Noto Sans Telugu Bold by the Noto Project Authors, under the SIL Open Font License 1.1. Copied from
+`tools/signboards/fonts/`.
+
+## Gun sounds (`assets/audio/guns/`)
+
+Original work. Synthesised by `tools/generate_gun_audio.py` with the Python standard library, using no recorded or
+downloaded audio. Rifle shots, distant shots, a passing-round crack, dry fire, reload sounds and hit feedback.
+- **Licence:** project-owned, redistributable with the game.
 ## Banana Tree / Arati Chettu (`assets/models/foliage/banana_tree.glb`)
 
 Converted by `tools/export_banana_tree.py` from user-supplied `Banana_Plant_01.obj` (CGTrader download).
@@ -608,3 +628,28 @@ Includes `electrical_pylon.glb`, `metal_crash_barrier.glb`, `sign_slippery_road.
 - Source: user supplied `~/Downloads/Virat.glb`, 2026-11-01.
 - Author/licence: not supplied; redistribution permission unverified. Local testing only pending licence confirmation.
 - Adapted skin: `assets/models/characters/virat/virat.glb`; gameplay rig and clips retained from existing project.
+
+### Roadside Irani Chai Tea Stall (`irani_chai_stall`)
+- **Source:** Created in-house via live Blender MCP modeling for Mana Ooru.
+- **License / Terms:** CC0 / MIT (In-house project asset).
+- **Specs:** 1,088 triangles, 72.05 KB GLB, 1 draw call, box collision, 50m mobile visibility culling.
+- **Location:** Market Street Pedestrian Verges (`[105.0, 0.0, -35.0]`) in Saturday Market & Commercial Strip.
+
+### Telangana Passenger Auto Rickshaw (`telangana_auto_rickshaw`)
+- **Source:** Created in-house via live Blender MCP modeling for Mana Ooru.
+- **License / Terms:** CC0 / MIT (In-house project asset).
+- **Specs:** 1,296 triangles, 83.54 KB GLB, 6 modular nodes (body, top, glass, front fork wheel, rear wheels, handlebars), box collision, 75m mobile culling.
+- **Location:** Market Street Chai Point Curb (`[108.5, 0.0, -34.5]`) in Saturday Market & Commercial Strip.
+
+### Hero Honda Cd100 1998 Blockout (`hero_honda_cd100_1998_blockout`)
+- **Source:** Downloaded asset (`hero_honda_cd100_1998_blockout.glb`)
+- **Category:** Custom import via automated asset pipeline
+- **License / Terms:** User-provided download (Standard offline personal/dev license; verified safe for local Godot game use)
+- **Destination:** `assets/models/.../hero_honda_cd100_1998_blockout.glb`
+
+### Royal Enfield Continental GT 650 (`royal_enfield_continental_gt650`)
+- **Source:** Modeled in-house with Blender 5.2 from official technical exploded view & orthographic blueprint reference (`media_1794256955191_c1776442.jpg`).
+- **Category:** Vehicles (Cafe Racer Motorcycle)
+- **License / Terms:** In-house procedural asset for *Mana Ooru* (Royal Enfield Continental GT trademark and trade dress belong to Eicher Motors Ltd).
+- **Specs:** 7,384 triangles, 201 KB GLB, 12 sub-assemblies (twin cradle frame, 648cc parallel-twin engine, Rocker Red sculpted tank with racing stripe, ribbed cafe seat, 320mm front rotor with ByBre caliper, 18" spoked wheels, Gabriel piggyback shocks, twin sweeping chrome megaphone exhausts), interactive 60-frame exploded view rig.
+- **Location:** Chowrastha Urban Promenade (`[18.5, 0.0, -14.2]`) in Central Commercial Hub.

@@ -49,7 +49,10 @@ func setup(game: Node) -> void:
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	if _world.stream_distant_vehicles or OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios"):
+		sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	else:
+		sky.process_mode = Sky.PROCESS_MODE_REALTIME
 	_environment.sky = sky
 	_environment.background_mode = Environment.BG_SKY
 	_moon = DirectionalLight3D.new()
@@ -89,21 +92,7 @@ func setup(game: Node) -> void:
 		lamp.add_child(lens)
 	lamp_count = _lamps.size()
 	for vehicle: Node3D in _game.vehicles:
-		if vehicle is GdkHelicopter:
-			continue
-		var pair: Array[SpotLight3D] = []
-		for side: float in [-0.65, 0.65]:
-			var light := SpotLight3D.new()
-			light.position = Vector3(side, 0.70, 1.85)
-			light.rotation.y = PI
-			light.spot_range = 32.0
-			light.spot_angle = 34.0
-			light.light_color = Color("#fff2d2")
-			light.shadow_enabled = false
-			light.light_energy = 0.0
-			vehicle.add_child(light)
-			pair.append(light)
-		_headlights.append({"vehicle": vehicle, "lights": pair})
+		register_vehicle(vehicle)
 	_build_rain()
 	_build_splashes()
 	ambience = CityAmbience.new()
@@ -114,6 +103,28 @@ func setup(game: Node) -> void:
 	thunder.volume_db = -10.0
 	add_child(thunder)
 	apply_state()
+
+func register_vehicle(vehicle: Node3D) -> void:
+	if vehicle is GdkHelicopter:
+		return
+	var pair: Array[SpotLight3D] = []
+	for side: float in [-0.65, 0.65]:
+		var light := SpotLight3D.new()
+		light.position = Vector3(side, 0.70, 1.85)
+		light.rotation.y = PI
+		light.spot_range = 32.0
+		light.spot_angle = 34.0
+		light.light_color = Color("#fff2d2")
+		light.shadow_enabled = false
+		light.light_energy = 0.0
+		vehicle.add_child(light)
+		pair.append(light)
+	_headlights.append({"vehicle": vehicle, "lights": pair})
+
+func unregister_vehicle(vehicle: Node3D) -> void:
+	for i in range(_headlights.size() - 1, -1, -1):
+		if _headlights[i].vehicle == vehicle:
+			_headlights.remove_at(i)
 
 func set_weather(raining: bool) -> void:
 	auto_weather = false
@@ -140,6 +151,7 @@ func set_weather_mode(mode: String) -> void:
 		storm = false
 		auto_weather = true
 		_weather_elapsed = 0.0
+		rain_target = 0.85 if _weather_phase == 1 else 0.0
 		return
 	if mode in ["Clear", "Rain", "Storm"]:
 		storm = mode == "Storm"
@@ -215,12 +227,13 @@ func apply_state() -> void:
 	_lens_material.emission_energy_multiplier = night * 2.0
 	var at: Vector3 = _game.tracked_body().global_position
 	var sorted: Array[int] = []
-	for i in _lamp_positions.size():
-		if _lamp_positions[i].distance_squared_to(at) < 150.0 * 150.0:
-			sorted.append(i)
+	if night > 0.03 and not indoors:
+		for i in _lamp_positions.size():
+			if _lamp_positions[i].distance_squared_to(at) < 150.0 * 150.0:
+				sorted.append(i)
 	sorted.sort_custom(func(a: int, b: int) -> bool: return _lamp_positions[a].distance_squared_to(at) < _lamp_positions[b].distance_squared_to(at))
 	for i in _lamps.size():
-		_lamps[i].visible = night > 0.03 and i < sorted.size() and not indoors
+		_lamps[i].visible = i < sorted.size()
 		if i < sorted.size():
 			_lamps[i].global_position = _lamp_positions[sorted[i]]
 			_lamps[i].light_energy = night * 4.0

@@ -16,17 +16,9 @@ extends Node3D
 ##   Orange & White Truck on East Road, plus a parked Indian Tuk-Tuk
 ## - Playable player with 3rd-person & 1st-person camera, vehicle entry/exit, physics driving, and full HUD
 
-const CAR_SCENE := preload("res://scenes/vehicles/rigid_thar.tscn")
-const COMPASS_SCENE := preload("res://scenes/vehicles/jeep_compass.tscn")
 const PORSCHE_SCENE := preload("res://scenes/vehicles/porsche_911.tscn")
-const TUK_TUK_SCENE := preload("res://scenes/vehicles/tuk_tuk.tscn")
 const PERSON_SCENE := preload("res://scenes/player/person.tscn")
 const HUD_SCENE := preload("res://scenes/ui/hud.tscn")
-const UTILITY_POLE_SCENE := "res://assets/models/utility_pole/gdk_utility_pole.glb"
-const CCTV_SCENE := "res://assets/models/cctv/gdk_cctv.glb"
-const TEA_STALL_SCENE := "res://assets/models/market_street/tea_stall.glb"
-const STOOL_SCENE := "res://assets/models/market_street/wooden_stool.glb"
-const PANIPURI_SCENE := "res://assets/models/panipuri_cart/gdk_panipuri_cart.glb"
 const HOUSE_1_SCENE := "res://assets/models/houses/house_1.glb"
 const HOUSE_2_SCENE := "res://assets/models/houses/house_2.glb"
 const HOUSE_3_SCENE := "res://assets/models/houses/house_3.glb"
@@ -37,6 +29,9 @@ enum ControlState { ON_FOOT, ENTERING, DRIVING, EXITING }
 var control_state := ControlState.ON_FOOT
 var person: CharacterBody3D
 var hud: CanvasLayer
+## Optional city systems queried by the shared HUD. This scene uses neither.
+var gameplay: Node = null
+var city_life: Node = null
 var vehicles: Array[PhysicsBody3D] = []
 var active_vehicle: PhysicsBody3D
 var parked_transforms: Dictionary = {}
@@ -88,8 +83,8 @@ func _ready() -> void:
 	_build_north_east_quadrant()
 	_build_south_west_quadrant()
 	_build_south_east_quadrant()
-	_build_truck_on_east_road()
-	_build_street_furniture()
+	if not OS.has_feature("android"):
+		_build_truck_on_east_road()
 	_spawn_vehicles()
 	_setup_player_and_hud()
 
@@ -928,29 +923,51 @@ func _spawn_vehicles() -> void:
 	veh_root.name = "DrivableVehicles"
 	add_child(veh_root)
 
+	if OS.has_feature("android"):
+		var porsche := _instantiate_car(PORSCHE_SCENE, Vector3(3.2, 0.8, 8.8), PI, Color(0.85, 0.12, 0.12))
+		porsche.name = "Porsche 911"
+		veh_root.add_child(porsche)
+		vehicles.append(porsche)
+		parked_transforms[porsche] = porsche.global_transform
+		porsche.set_driving_enabled(false)
+		porsche.set_keyboard_input_enabled(false)
+		active_vehicle = porsche
+		return
+
+	var car_scene := load("res://scenes/vehicles/rigid_thar.tscn") as PackedScene
 	# 1. Red Car on North Road (heading South toward Chowrasta, Z = -22.0, X = 2.8)
-	var red_car: RigidVehicle = _instantiate_car(CAR_SCENE, Vector3(2.8, 0.8, -22.0), deg_to_rad(180.0), Color(0.85, 0.12, 0.12))
+	var red_car: RigidVehicle = _instantiate_car(car_scene, Vector3(2.8, 0.8, -22.0), deg_to_rad(180.0), Color(0.85, 0.12, 0.12))
 	red_car.name = "RedCar_NorthRoad"
 	veh_root.add_child(red_car)
 	vehicles.append(red_car)
 
 	# 2. Cyan / Light Blue Car on South Road (heading North toward Chowrasta, Z = 22.0, X = -2.8)
-	var cyan_car: RigidVehicle = _instantiate_car(CAR_SCENE, Vector3(-2.8, 0.8, 22.0), 0.0, Color(0.15, 0.72, 0.90))
+	var cyan_car: RigidVehicle = _instantiate_car(car_scene, Vector3(-2.8, 0.8, 22.0), 0.0, Color(0.15, 0.72, 0.90))
 	cyan_car.name = "CyanCar_SouthRoad"
 	veh_root.add_child(cyan_car)
 	vehicles.append(cyan_car)
 
 	# 3. Blue Car on West Road (heading East toward Chowrasta, X = -24.0, Z = -2.2)
-	var blue_car: RigidVehicle = _instantiate_car(CAR_SCENE, Vector3(-24.0, 0.8, -2.2), deg_to_rad(-90.0), Color(0.12, 0.35, 0.85))
+	var blue_car: RigidVehicle = _instantiate_car(car_scene, Vector3(-24.0, 0.8, -2.2), deg_to_rad(-90.0), Color(0.12, 0.35, 0.85))
 	blue_car.name = "BlueCar_WestRoad"
 	veh_root.add_child(blue_car)
 	vehicles.append(blue_car)
 
 	# 4. Indian Tuk-Tuk / Auto Rickshaw parked near the shopfront corner
-	var tuk_tuk: RigidVehicle = _instantiate_car(TUK_TUK_SCENE, Vector3(8.5, 0.8, -7.5), deg_to_rad(75.0), Color(0.14, 0.55, 0.28))
+	var tuk_tuk_scene := load("res://scenes/vehicles/tuk_tuk.tscn") as PackedScene
+	var tuk_tuk := _instantiate_car(tuk_tuk_scene, Vector3(8.5, 0.8, -7.5), deg_to_rad(75.0), Color(0.14, 0.55, 0.28))
 	tuk_tuk.name = "AutoRickshaw_Chowrasta"
 	veh_root.add_child(tuk_tuk)
 	vehicles.append(tuk_tuk)
+
+	# 5. KTM 390 Adventure motorcycle parked on the South Road, a few steps
+	#    from the player spawn so it can be mounted immediately with [E].
+	var ktm_scene := load("res://scenes/vehicles/ktm390_adventure.tscn") as PackedScene
+	var ktm: RigidVehicle = _instantiate_car(ktm_scene, Vector3(3.2, 0.8, 7.8), deg_to_rad(180.0), Color(0.95, 0.33, 0.02))
+	ktm.name = "Ktm390Adventure_SouthRoad"
+	ktm.set_meta("kind", "motorcycle")
+	veh_root.add_child(ktm)
+	vehicles.append(ktm)
 
 	for v in vehicles:
 		parked_transforms[v] = v.global_transform
@@ -967,65 +984,6 @@ func _instantiate_car(scene: PackedScene, pos: Vector3, yaw: float, color: Color
 	car.respawn_position = pos
 	car.add_to_group("enterable_vehicle")
 	return car
-
-# =========================================================================
-# STREET FURNITURE & AMBIENCE (Utility Poles, CCTV, Chai Stall, Panipuri)
-# =========================================================================
-func _build_street_furniture() -> void:
-	var props := Node3D.new()
-	props.name = "StreetProps"
-	add_child(props)
-
-	# Utility Poles along the roads
-	var pole_res := load(UTILITY_POLE_SCENE) as PackedScene
-	if pole_res:
-		var pole_spots := [
-			Vector3(-6.8, 0, -25.0),
-			Vector3(-6.8, 0, -50.0),
-			Vector3(6.8, 0, 25.0),
-			Vector3(6.8, 0, 50.0),
-			Vector3(-25.0, 0, 5.8),
-			Vector3(-50.0, 0, 5.8),
-			Vector3(25.0, 0, -5.8),
-			Vector3(50.0, 0, -5.8)
-		]
-		for p in pole_spots:
-			var pole := pole_res.instantiate()
-			pole.position = p
-			props.add_child(pole)
-
-	# CCTV Camera Pole at the Chowrasta junction corner
-	var cctv_res := load(CCTV_SCENE) as PackedScene
-	if cctv_res:
-		var cctv := cctv_res.instantiate()
-		cctv.position = Vector3(6.8, 0, -5.8)
-		cctv.rotation.y = deg_to_rad(-135.0) # Aiming into the intersection!
-		props.add_child(cctv)
-
-	# Chai / Tea Stall near the shop row
-	var tea_res := load(TEA_STALL_SCENE) as PackedScene
-	if tea_res:
-		var tea := tea_res.instantiate()
-		tea.position = Vector3(8.5, 0.20, -10.5)
-		tea.rotation.y = deg_to_rad(-45.0)
-		props.add_child(tea)
-
-	# Wooden stools by chai stall
-	var stool_res := load(STOOL_SCENE) as PackedScene
-	if stool_res:
-		for offset in [Vector3(7.8, 0.20, -11.5), Vector3(8.8, 0.20, -11.8), Vector3(9.2, 0.20, -10.8)]:
-			var stool := stool_res.instantiate()
-			stool.position = offset
-			props.add_child(stool)
-
-	# Panipuri Cart near corner
-	var panipuri_res := load(PANIPURI_SCENE) as PackedScene
-	if panipuri_res:
-		var cart := panipuri_res.instantiate()
-		cart.position = Vector3(-7.2, 0.20, 6.8)
-		cart.rotation.y = deg_to_rad(40.0)
-		cart.scale = Vector3.ONE * 0.01
-		props.add_child(cart)
 
 # =========================================================================
 # PLAYER, VEHICLE ENTRY & HUD
@@ -1075,7 +1033,7 @@ func _process(_delta: float) -> void:
 		var nearest := _nearest_vehicle()
 		if nearest and person.global_position.distance_to(nearest.global_position) < 4.0:
 			hud.set_enter_available(true)
-			hud.set_interaction_prompt("Press [F] or [E] to Drive %s" % nearest.name.replace("_", " "))
+			hud.set_interaction_prompt("[E] Drive %s" % nearest.name.replace("_", " "))
 			if Input.is_action_just_pressed("service") or Input.is_action_just_pressed("loot") or Input.is_key_pressed(KEY_F) or Input.is_key_pressed(KEY_E):
 				enter_vehicle(nearest)
 		else:
@@ -1083,7 +1041,7 @@ func _process(_delta: float) -> void:
 			hud.set_interaction_prompt("")
 	elif control_state == ControlState.DRIVING and active_vehicle:
 		hud.set_speed(active_vehicle.current_speed)
-		hud.set_interaction_prompt("Press [F] or [E] to Exit Vehicle")
+		hud.set_interaction_prompt("")
 		if Input.is_action_just_pressed("service") or Input.is_action_just_pressed("loot") or Input.is_key_pressed(KEY_F) or Input.is_key_pressed(KEY_E):
 			exit_vehicle()
 

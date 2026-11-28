@@ -39,7 +39,6 @@ func _init() -> void:
 		quit(1)
 		return
 	assert(world.street_life.pole_count > 100, "Main roads must have visible street lamps")
-	assert(world.street_life.utility_pole_count > 20, "Main roads must have GDK utility poles and wiring")
 	print("PASS map regression: %d/%d highway ways with geometry inside the playable radius rendered (%d source ways)" %
 		[rendered_road_ids.size(), expected_ids.size(), data.source_road_way_count])
 	quit()

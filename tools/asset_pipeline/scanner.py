@@ -12,9 +12,10 @@ import glob
 import shutil
 import zipfile
 import tarfile
+import subprocess
 from typing import Dict, Any, Optional, List
 
-SUPPORTED_3D_EXTS = {".blend", ".fbx", ".obj", ".gltf", ".glb", ".dae", ".stl", ".ply", ".usdz", ".usd"}
+SUPPORTED_3D_EXTS = {".blend", ".fbx", ".obj", ".gltf", ".glb", ".dae", ".stl", ".ply", ".usdz", ".usd", ".py"}
 SUPPORTED_ARCHIVE_EXTS = {".zip", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar"}
 TEXTURE_EXTS = {".png", ".jpg", ".jpeg", ".tga", ".webp", ".bmp", ".dds", ".exr", ".hdr"}
 
@@ -143,6 +144,25 @@ def scan_asset(input_path: Optional[str] = None, downloads_dir: Optional[str] = 
             raise ValueError(f"Directory '{base_name}' contains no supported 3D models")
         found_models.sort(key=lambda x: x[0], reverse=True)
         primary_model = found_models[0][1]
+    elif ext == ".py":
+        # Procedural / geometry generator script. Run it in headless Blender to produce 3D output.
+        blender_bin = "/opt/homebrew/bin/blender" if os.path.exists("/opt/homebrew/bin/blender") else "blender"
+        subprocess.run([blender_bin, "-b", "--python", target_path], cwd=os.path.dirname(target_path), check=False)
+        target_dir = os.path.dirname(target_path)
+        candidates = []
+        for f in os.listdir(target_dir):
+            f_ext = os.path.splitext(f)[1].lower()
+            if f_ext in {".glb", ".gltf", ".blend"}:
+                candidates.append(os.path.join(target_dir, f))
+        if candidates:
+            # Prefer matching name or recently modified glb
+            candidates.sort(key=lambda p: (0 if p.endswith(".glb") else 1, -os.path.getmtime(p)))
+            primary_model = candidates[0]
+            stem, ext = os.path.splitext(os.path.basename(primary_model))
+            slug = slugify(stem)
+        else:
+            primary_model = target_path
+        staging_dir = os.path.dirname(primary_model)
     else:
         # Standalone model file
         primary_model = target_path
