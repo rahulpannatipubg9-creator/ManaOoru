@@ -3,11 +3,7 @@ extends CharacterBody3D
 
 const TrafficStopPoint := preload("res://scripts/world/traffic_stop_point.gd")
 
-const TUK_TUK_SCENE := preload("res://assets/models/tuk_tuk/gdk_tuk_tuk.glb")
-const SUV_SCENE := preload("res://assets/models/suv_4x4/suv_4x4_complete.glb")
-const BUS_SCENE := preload("res://assets/models/vehicles/indian_tgsrtc_bus/indian_tgsrtc_bus.glb")
-const BULLET_SCENE := preload("res://assets/models/vehicles/royal_enfield_bullet/bullet_motorcycle.scn")
-const AVENGER_SCENE := preload("res://assets/models/vehicles/bajaj_avenger_cruise/bajaj_avenger_cruise.glb")
+const BULLET_SCENE_PATH := "res://assets/models/vehicles/royal_enfield_bullet/bullet_motorcycle.scn"
 
 signal route_finished(vehicle: TrafficVehicle)
 @export var safe_gap: float = 3.0
@@ -26,6 +22,7 @@ var active: bool = false
 var lane: Path3D
 var progress: float = 0.0
 var manager: Node3D
+var visual_scene: PackedScene
 var _bike_wheels: Array[Node3D] = []
 var _front: RayCast3D
 var _shape: CollisionShape3D
@@ -151,6 +148,26 @@ func _physics_process(delta: float) -> void:
 		else:
 			route_finished.emit(self)
 
+static func visual_scene_path(kind: String) -> String:
+	match kind:
+		"bike", "bullet", "triple_ride", "triple_rider_bike":
+			return BULLET_SCENE_PATH
+		"tuk_tuk", "auto":
+			return "res://assets/models/tuk_tuk/gdk_tuk_tuk.glb"
+		"bus":
+			return "res://assets/models/vehicles/indian_tgsrtc_bus/indian_tgsrtc_bus.glb"
+		"avenger":
+			return "res://assets/models/vehicles/bajaj_avenger_cruise/bajaj_avenger_cruise.glb"
+		"suv":
+			return "res://assets/models/suv_4x4/suv_4x4_complete.glb"
+	return ""
+
+func _instantiate_visual_scene() -> Node3D:
+	var scene := visual_scene
+	if not scene:
+		scene = load(visual_scene_path(vehicle_kind)) as PackedScene
+	return scene.instantiate() as Node3D
+
 func _build_visual() -> void:
 	if vehicle_kind == "scooter":
 		_build_scooter()
@@ -159,7 +176,7 @@ func _build_visual() -> void:
 		_build_triple_rider_bike()
 		return
 	if vehicle_kind == "tuk_tuk" or vehicle_kind == "auto":
-		var tuk_tuk := TUK_TUK_SCENE.instantiate() as Node3D
+		var tuk_tuk := _instantiate_visual_scene()
 		tuk_tuk.name = "TukTukModel"
 		# The converted GLB wheels already rest at Y ~= 0.0, so place it at ground height.
 		tuk_tuk.position.y = 0.04
@@ -167,26 +184,26 @@ func _build_visual() -> void:
 		_add_auto_occupants(tuk_tuk)
 		return
 	if vehicle_kind == "bus":
-		var bus := BUS_SCENE.instantiate() as Node3D
+		var bus := _instantiate_visual_scene()
 		bus.name = "TGSRTCBusModel"
 		bus.rotation.y = PI
 		add_child(bus)
 		return
 	if vehicle_kind in ["bullet", "bike"]:
-		var bullet := BULLET_SCENE.instantiate() as Node3D
+		var bullet := _instantiate_visual_scene()
 		bullet.name = "BulletModel"
 		_mount_bullet_wheels(bullet)
 		add_child(bullet)
 		_build_bike_rider()
 		return
 	if vehicle_kind == "avenger":
-		var avenger := AVENGER_SCENE.instantiate() as Node3D
+		var avenger := _instantiate_visual_scene()
 		avenger.name = "AvengerModel"
 		add_child(avenger)
 		_build_bike_rider()
 		return
 	if vehicle_kind == "suv":
-		var suv := SUV_SCENE.instantiate() as Node3D
+		var suv := _instantiate_visual_scene()
 		suv.name = "SUV4x4Model"
 		suv.position.y = 0.02
 		add_child(suv)
@@ -406,7 +423,7 @@ func _mount_bullet_wheels(bullet: Node3D) -> void:
 		hb.position = Vector3(0.0, 0.75, 0.35)
 
 func _build_triple_rider_bike() -> void:
-	var bullet := BULLET_SCENE.instantiate() as Node3D
+	var bullet := _instantiate_visual_scene()
 	bullet.name = "TripleRiderBikeModel"
 	_mount_bullet_wheels(bullet)
 	add_child(bullet)

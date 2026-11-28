@@ -56,13 +56,13 @@ var birds: BirdFlock
 var water_infrastructure: WaterInfrastructure
 var bus_station: BusStationBuilder
 var billboards: BillboardBuilder
-var cctv: CctvBuilder
 var traffic: TrafficBuilder
 var local_activity: LocalActivityBuilder
 var godavari_bridge: GodavariBridgeBuilder
 const RamagundamFlyoverClass := preload("res://scripts/world/ramagundam_flyover_builder.gd")
 var ramagundam_flyover: Node3D
-var custom_placements: Node3D
+var custom_placements: CustomAssetPlacements
+var stream_distant_vehicles := false
 const CityScenariosBuilder := preload("res://scripts/world/city_scenarios.gd")
 var scenarios: Node3D
 const RoadsideDrainage := preload("res://scripts/world/roadside_drainage_builder.gd")
@@ -88,6 +88,7 @@ func _ready() -> void:
 	roads.build(map_data)
 	await _stage(0.25, "Placing buildings")
 	buildings = BuildingBuilder.new()
+	buildings.compact_streaming = stream_distant_vehicles
 	preload("res://scripts/performance/startup_profile.gd").mark("world: buildings = BuildingBuilder.new()")
 	add_child(buildings)
 	preload("res://scripts/performance/startup_profile.gd").mark("world: add_child(buildings)")
@@ -145,7 +146,6 @@ func _ready() -> void:
 	await _stage(0.59)
 	_create_billboards()
 	await _stage(0.6)
-	_create_cctv()
 	await _stage(0.61)
 	_create_fountain()
 	await _stage(0.62)
@@ -185,7 +185,7 @@ func _ready() -> void:
 	preload("res://scripts/performance/startup_profile.gd").mark("world: _create_collectibles()")
 	custom_placements = preload("res://scripts/world/custom_asset_placements.gd").new()
 	add_child(custom_placements)
-	custom_placements.call("build", self)
+	custom_placements.build(self, stream_distant_vehicles)
 	_create_scenarios()
 	# Representative scenery is planned after existing assets/spawns so it yields
 	# to gameplay and source-backed placement. No GIS drainage geometry is loaded.
@@ -504,6 +504,7 @@ func flyover_height_at(point: Vector2, fallback: float) -> float:
 ## Real trees from the canopy-height map, kept off spawns and the coal-gallery portal.
 func _create_trees() -> void:
 	trees = TreeBuilder.new()
+	trees.compact_streaming = stream_distant_vehicles
 	add_child(trees)
 	trees.setup(self, map_data)
 	if coal_mine:
@@ -580,11 +581,6 @@ func _create_traffic() -> void:
 	traffic = TrafficBuilder.new()
 	add_child(traffic)
 	traffic.build(self, map_data)
-
-func _create_cctv() -> void:
-	cctv = CctvBuilder.new()
-	add_child(cctv)
-	cctv.build(self, map_data)
 
 func _create_local_activity() -> void:
 	local_activity = LocalActivityBuilder.new()

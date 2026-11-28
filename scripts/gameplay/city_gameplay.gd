@@ -287,6 +287,8 @@ func open_board() -> void:
 	var jobs := _board_group(groups, "Jobs", 2, 2.0)
 	for item: Array in BOARD_JOBS:
 		var job: String = item[0]
+		if job == "tgsrtc_route" and OS.has_feature("android"):
+			continue
 		life._row(jobs, item[1], item[2], func() -> void:
 			life.close_modal()
 			start_mission(job)).disabled = job == "story" and story_step >= 3
@@ -303,11 +305,12 @@ func open_board() -> void:
 	life._row(shop, "Business", "80", func() -> void: life._refresh_wallet(wallet, buy_property()))
 	var vehicles := _board_group(groups, "Vehicles", 2, 2.0)
 	life._row(vehicles, "Repair", "5", func() -> void: life._refresh_wallet(wallet, repair_nearby()))
-	for item: Array in BOARD_VEHICLES:
-		var vehicle_kind: String = item[0]
-		life._row(vehicles, item[1], "", func() -> void:
-			life.close_modal()
-			spawn_extra_vehicle(vehicle_kind))
+	if not OS.has_feature("android"):
+		for item: Array in BOARD_VEHICLES:
+			var vehicle_kind: String = item[0]
+			life._row(vehicles, item[1], "", func() -> void:
+				life.close_modal()
+				spawn_extra_vehicle(vehicle_kind))
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", UiTheme.SPACE_S)
 	column.add_child(footer)
@@ -376,7 +379,7 @@ func _job_points() -> Array[Vector3]:
 	return candidates
 
 func start_mission(kind: String) -> bool:
-	if tdm_active:
+	if tdm_active or (kind == "tgsrtc_route" and OS.has_feature("android")):
 		return false
 	if not mission.is_empty():
 		life.toast("Finish your current job first")
@@ -477,7 +480,7 @@ func _update_mission(delta: float) -> void:
 	if mission.kind == "taxi" and is_instance_valid(passenger):
 		if mission.index == 0:
 			if game.active_vehicle is GdkHelicopter or game.active_vehicle.get("kind") in ["motorcycle", "scooter", "boat", "plane"]:
-				life.toast("Needs a car or tuk-tuk")
+				life.toast("Needs a car" if OS.has_feature("android") else "Needs a car or tuk-tuk")
 				return
 			if passenger.state == "waiting": passenger.board(game.active_vehicle)
 			mission.stage = "Passenger boarding"
@@ -1088,7 +1091,7 @@ func _ground_height(point: Vector2, fallback: float) -> float:
 	return hit.position.y if not hit.is_empty() else fallback
 
 func spawn_extra_vehicle(kind: String) -> Node3D:
-	if tdm_active:
+	if tdm_active or OS.has_feature("android"):
 		return null
 	if kind not in ["motorcycle", "scooter", "police", "ambulance", "boat", "plane", "bullet", "bus"] or game.control_state != game.ControlState.ON_FOOT:
 		return null
@@ -1130,11 +1133,13 @@ func spawn_extra_vehicle(kind: String) -> Node3D:
 			return null
 	var vehicle: PhysicsBody3D = null
 	if kind == "bullet":
-		vehicle = preload("res://scenes/vehicles/royal_enfield_bullet.tscn").instantiate()
+		var bullet_scene := load("res://scenes/vehicles/royal_enfield_bullet.tscn") as PackedScene
+		vehicle = bullet_scene.instantiate()
 		vehicle.name = "RoyalEnfieldBullet"
 		vehicle.set_meta("kind", "bullet")
 	elif kind == "bus":
-		vehicle = preload("res://scenes/vehicles/tgsrtc_bus.tscn").instantiate()
+		var bus_scene := load("res://scenes/vehicles/tgsrtc_bus.tscn") as PackedScene
+		vehicle = bus_scene.instantiate()
 		vehicle.name = "TGSRTCExpressBus"
 		vehicle.set_meta("kind", "bus")
 	else:

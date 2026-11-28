@@ -11,6 +11,7 @@ func _init() -> void:
 	assert(builder != null, "StreetLifeBuilder must be present in generated world")
 	assert(builder.pole_count > 0, "Streetlight poles must be generated")
 	assert(not builder.lamp_positions.is_empty(), "Streetlight lamp positions must be generated")
+	assert(builder.get_node_or_null("UtilityPolesMultiMesh") == null, "Removed utility poles must stay absent")
 	for obstacle: Vector2 in builder.road_obstacle_positions:
 		assert(not world._is_on_any_road(obstacle, 0.15),
 			"Roadside pole base must remain outside every mapped carriageway")

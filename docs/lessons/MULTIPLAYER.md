@@ -4,6 +4,11 @@ Code: `scripts/network/` (squad, sync), `scripts/tactical/` (Team Deathmatch). D
 
 ## Entries
 
+### Mobile Menu skipped Squad (2026-11-10)
+- The touch Menu button opened Settings directly, bypassing the pause menu and its Squad entry. Route the
+  button through the pause menu and keep touch-to-mouse emulation active in Squad and any match
+  panel that needs a pointer, including the Team Deathmatch lobby.
+
 ### A notification sent every frame (2026-10-30)
 - **Symptom:** holding revive spammed the toast with a new "Reviving X: 41%" line each frame, too fast to read.
 - **Cause:** `network_manager.gd` emitted `notification_posted` from the per-frame revive loop, and the changing

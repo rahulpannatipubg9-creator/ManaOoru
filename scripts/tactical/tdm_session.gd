@@ -14,7 +14,8 @@ const Weapons := preload("res://scripts/gameplay/weapon_catalog.gd")
 ## Bump whenever the rules or the messages below change; a mismatched joiner is turned away.
 ## 2: hit claims name the rifle (M416 or AK-47), which sets the damage and the fastest allowed fire rate.
 ## 3: the CZ Bren 2 is a valid rifle id, so an older build cannot read its claims or stance bits.
-const PROTOCOL_VERSION := 3
+# Arena cover is part of the shared collision layout.
+const PROTOCOL_VERSION := 4
 const HOST_ID := 1
 ## The shooter's camera may sit behind the body in third person.
 const MAX_ORIGIN_ERROR := 9.0

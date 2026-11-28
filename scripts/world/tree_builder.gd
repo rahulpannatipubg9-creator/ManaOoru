@@ -48,6 +48,7 @@ var _road_grid: Dictionary = {}
 var _blocked_areas: Array[PackedVector2Array] = []
 var _keep_clear: Array[Vector3] = []
 var _resort_timer := 0.0
+var compact_streaming := false
 var stream_radius := MOBILE_VIEW_DISTANCE if OS.has_feature("mobile") else DESKTOP_VIEW_DISTANCE
 var _built: Dictionary = {}
 var _stream_nodes: Dictionary = {}
@@ -144,10 +145,10 @@ func _process(delta: float) -> void:
 		_thread_tasks.erase(cell)
 		_thread_data.erase(cell)
 		var center: Vector2 = source.call() if source.is_valid() else Vector2.ZERO
-		var unload_distance := stream_radius + CHUNK_SIZE * 2.0
+		var unload_distance := stream_radius + CHUNK_SIZE * (1.75 if compact_streaming else 2.0)
 		if center == Vector2.ZERO or _cell_center(cell).distance_to(center) <= unload_distance:
 			_commit_chunk(cell, data.transforms, data.tints)
-		_built[cell] = true
+			_built[cell] = true
 
 	# 2. Dispatch background worker tasks from _pending without blocking main thread
 	while not _pending.is_empty() and _thread_tasks.size() < MAX_CONCURRENT_BUILD_TASKS:
@@ -158,7 +159,7 @@ func _process(delta: float) -> void:
 
 func _refresh_stream(center: Vector2) -> void:
 	var load_distance := stream_radius + CHUNK_SIZE
-	var unload_distance := load_distance + CHUNK_SIZE * 2.0
+	var unload_distance := load_distance + CHUNK_SIZE * (0.75 if compact_streaming else 2.0)
 	for cell: Vector2i in _built.keys():
 		if _cell_center(cell).distance_to(center) <= unload_distance: continue
 		if _stream_nodes.has(cell):

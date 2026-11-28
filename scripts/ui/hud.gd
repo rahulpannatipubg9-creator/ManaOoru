@@ -75,7 +75,7 @@ var _help_left := 0.0
 var layout_profiles := HudLayoutProfiles.new()
 var _layout_editor: HudLayoutEditor
 var _applied_profile := &""
-var _touch_overlay_enabled: bool = OS.has_feature("android") or OS.has_feature("ios") or DisplayServer.is_touchscreen_available()
+var _touch_overlay_enabled: bool = OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 
 var network_manager: Node
 var btn_revive: Button
@@ -749,7 +749,7 @@ func _setup_touch_buttons() -> void:
 	btn_menu = _create_tactical_button("BtnMenu", &"menu")
 	btn_menu.set_meta(&"bare", true)
 	btn_menu.pressed.connect(func() -> void:
-		if settings_menu: settings_menu.open_menu())
+		if settings_menu: settings_menu.pause_menu.open_menu())
 
 func _on_brake(held: bool) -> void:
 	if _vehicle is GdkHelicopter:

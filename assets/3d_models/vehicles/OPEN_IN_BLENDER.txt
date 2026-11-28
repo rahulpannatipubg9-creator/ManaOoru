@@ -1,0 +1,51 @@
+🏍️ KTM 390 ADVENTURE GENERATOR - QUICK GUIDE
+==============================================
+
+📁 FILE LOCATION:
+/Users/rahulpannati/Downloads/AI Agents Practice/ManaOoru/assets/3d_models/vehicles/ktm_390_adventure_generator.py
+
+🎬 STEPS TO RUN:
+
+1. OPEN BLENDER
+   - Double-click the Blender icon
+   - Or the script file should open it automatically
+
+2. SWITCH TO SCRIPTING WORKSPACE
+   - Look at the TOP of the Blender window
+   - Click: "Scripting" (in the top menu bar)
+
+3. OPEN THE SCRIPT
+   - In the Text Editor panel (center of screen)
+   - Click: "Open" button (folder icon) OR Text menu → Open
+   - Navigate to the file above
+   - Select: ktm_390_adventure_generator.py
+   - Click: "Open Text"
+
+4. RUN THE SCRIPT
+   - Click the ▶️ "Run Script" button (top-right of text editor)
+   - OR press: Alt + P
+   - OR menu: Text → Run Script
+
+5. WAIT 5-10 SECONDS
+   - The bike will be built!
+   - 110+ parts will appear!
+
+6. VIEW YOUR BIKE
+   - Press: Numpad 0 (camera view)
+   - Press: Z → "Material Preview" (to see colors)
+   - Middle mouse = rotate view
+   - Scroll = zoom
+
+✅ WHAT YOU'LL SEE:
+   - Orange KTM frame
+   - Black seat and bodywork
+   - Chrome fork tubes
+   - Wheels with spokes
+   - Complete engine
+   - Exhaust system
+   - Lights, mirrors, everything!
+
+💾 FILE SAVES AUTOMATICALLY AS:
+   KTM_390_Adventure.blend
+
+🎉 ENJOY YOUR MOTORCYCLE!

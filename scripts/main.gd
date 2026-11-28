@@ -49,6 +49,8 @@ var tdm_local: Node
 var _applied_control_state := -1
 
 func _ready() -> void:
+	if not OS.has_feature("android"):
+		_add_desktop_vehicles()
 	# A staged world finishes after this runs; everything below needs it whole.
 	if $World.building:
 		await $World.built
@@ -91,7 +93,7 @@ func _ready() -> void:
 	environment.environment = world_environment
 	add_child(environment)
 
-	if not is_mobile:
+	if not is_mobile and not $World.stream_distant_vehicles:
 		# Real-time parallax-corrected ReflectionProbe for metallic car bodies, chrome & roads (Desktop only)
 		var reflection_probe := ReflectionProbe.new()
 		reflection_probe.name = "ChowrasthaReflectionProbe"
@@ -158,6 +160,10 @@ func _ready() -> void:
 				lead_vec = lead_vec.normalized() * 250.0
 			return pos + lead_vec
 		return pos
+	if world.custom_placements:
+		world.custom_placements.focus = player_focus
+		world.custom_placements.vehicle_streamed_in.connect(_register_streamed_vehicle)
+		world.custom_placements.vehicle_streamed_out.connect(_unregister_streamed_vehicle)
 	world.buildings.focus = player_focus
 	if world.trees:
 		world.trees.focus = player_focus
@@ -206,6 +212,54 @@ func _ready() -> void:
 	preload("res://scripts/performance/startup_profile.gd").mark("main: tdm_local.setup(self, tdm_session)")
 	hud.multiplayer_panel.tdm_local = tdm_local
 	preload("res://scripts/performance/startup_profile.gd").report("main")
+
+func _register_streamed_vehicle(vehicle: PhysicsBody3D) -> void:
+	vehicle.process_mode = Node.PROCESS_MODE_PAUSABLE
+	vehicle.fall_limit = person.fall_limit
+	vehicle.set_input_authority(false)
+	vehicles.append(vehicle)
+	parked_transforms[vehicle] = vehicle.global_transform
+	if city_life and city_life.environment:
+		city_life.environment.register_vehicle(vehicle)
+	var camera := vehicle.get_node_or_null("CameraPivot") as CameraController
+	if camera:
+		camera.set_view_mode(CameraController.ViewMode.FIRST_PERSON if first_person_view else CameraController.ViewMode.THIRD_PERSON)
+		var view := camera.get_node_or_null("SpringArm3D/Camera3D") as Camera3D
+		if view:
+			view.current = false
+
+func _unregister_streamed_vehicle(vehicle: PhysicsBody3D) -> void:
+	if city_life and city_life.environment:
+		city_life.environment.unregister_vehicle(vehicle)
+	vehicles.erase(vehicle)
+	parked_transforms.erase(vehicle)
+	if active_vehicle == vehicle:
+		active_vehicle = null
+		hud.set_active_vehicle(null)
+
+func _add_desktop_vehicles() -> void:
+	var thar := load("res://scenes/vehicles/rigid_thar.tscn") as PackedScene
+	var compass := load("res://scenes/vehicles/jeep_compass.tscn") as PackedScene
+	var helicopter := load("res://scenes/vehicles/gdk_helicopter.tscn") as PackedScene
+	var tuk_tuk := load("res://scenes/vehicles/tuk_tuk.tscn") as PackedScene
+	for placement: Array in [
+		["Vehicle", thar, Vector3(120, 1.2, -105), 0.0, null],
+		["ParkedVehicle_2", thar, Vector3(-18, 1.2, 18), -PI / 2, Color(0.86, 0.87, 0.88)],
+		["ParkedVehicle_3", compass, Vector3(48, 1.2, 72), 0.0, null],
+		["ParkedVehicle_4", thar, Vector3(-54, 1.2, -72), 0.0, Color(0.55, 0.36, 0.22)],
+		["Chowrastha Helicopter", helicopter, Vector3(25, 2, 25), 0.0, null],
+		["Tuk Tuk", tuk_tuk, Vector3(124, 1.2, -98), 0.0, null],
+	]:
+		var vehicle := (placement[1] as PackedScene).instantiate() as Node3D
+		vehicle.name = placement[0]
+		vehicle.position = placement[2]
+		vehicle.rotation.y = placement[3]
+		if placement[4] != null:
+			vehicle.set("paint_color", placement[4])
+		vehicle.add_to_group("enterable_vehicle")
+		add_child(vehicle)
+		if vehicle.name == "Vehicle":
+			move_child(vehicle, get_node("Porsche 911").get_index())
 
 ## Spawn and parked cars come from roadside spots the world picked on real roads.
 func _place_on_real_roadsides() -> void:
@@ -696,6 +750,7 @@ func enter_vehicle(vehicle_override: PhysicsBody3D = null) -> void:
 	if control_state != ControlState.ON_FOOT or nearby_vehicle == null or not _is_vehicle_available(nearby_vehicle):
 		return
 	active_vehicle = nearby_vehicle
+	active_vehicle.set_meta("player_used", true)
 	_clear_control_inputs()
 	hud.set_active_vehicle(active_vehicle)
 	control_state = ControlState.ENTERING
@@ -812,6 +867,9 @@ func _set_camera_target(target: Node3D) -> void:
 		if camera:
 			camera.current = node == target
 			if node == target and old_camera and old_camera != camera:
+				var pivot := camera.get_parent().get_parent() as CameraController
+				if pivot:
+					pivot.align_vehicle_chase_on_entry()
 				_transition_start = old_camera.global_transform
 				_transition_target = camera
 				_transition_elapsed = 0.0

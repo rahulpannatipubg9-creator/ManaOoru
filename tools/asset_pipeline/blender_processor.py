@@ -185,7 +185,7 @@ def classify_asset(name_hint: str, bounds: dict, stats: dict) -> dict:
             "recommended_budget": 15000,
             "tags": ["foliage", "nature", "ground"]
         }
-    elif any(k in name_lower for k in ["car", "suv", "truck", "auto", "rickshaw", "jeep", "bike", "vehicle", "bus", "thar", "scooter"]):
+    elif any(k in name_lower for k in ["car", "suv", "truck", "auto", "rickshaw", "jeep", "bike", "vehicle", "bus", "thar", "scooter", "cd100", "motorcycle", "honda", "hero"]):
         return {
             "category": "vehicles",
             "suggested_dest": "assets/models/vehicles",

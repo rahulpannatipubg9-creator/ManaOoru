@@ -105,12 +105,14 @@ func run() -> void:
 	check(pause.is_open(), "Esc again returns to the pause menu")
 	await press(KEY_ESCAPE)
 
-	# Squad from the pause menu.
-	pause.open_menu()
+	# Squad through the in-game touch Menu button.
+	_game.hud.btn_menu.pressed.emit()
 	await settle()
+	check(pause.is_open() and not settings.panel.visible, "Touch Menu opens the pause menu")
 	pause.buttons["Squad"].pressed.emit()
 	await settle()
 	check(_game.hud.multiplayer_panel.visible and not pause.is_open(), "Squad opens from the pause menu")
+	check(Input.emulate_mouse_from_touch, "Squad keeps touch input after the pause menu closes")
 	await press(KEY_ESCAPE)
 	check(not _game.hud.multiplayer_panel.visible and pause.is_open(), "Esc in Squad returns to the pause menu")
 	await press(KEY_ESCAPE)
@@ -172,7 +174,11 @@ func run() -> void:
 	check(not life.has_modal() and not paused, "Enter on a journal place leaves for the game")
 
 	# Team Deathmatch never pauses, and the menu still gives a free mouse.
+	var match_rules := preload("res://scripts/tactical/tdm_match.gd")
 	_game.tdm_local.in_match = true
+	_game.tdm_session.state = match_rules.State.LOBBY
+	check(bridge.menu_active(), "Touch reaches the TDM lobby buttons")
+	_game.tdm_session.state = match_rules.State.LIVE
 	check(not bridge.menu_active(), "No menu, no touch bridge")
 	pause.open_menu()
 	await settle()

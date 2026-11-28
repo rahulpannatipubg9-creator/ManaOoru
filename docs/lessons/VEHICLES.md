@@ -17,6 +17,110 @@ Code: `scripts/vehicle/` (`vehicle_entry.gd` for getting in and out and the seat
 
 ## Entries
 
+### Desktop vehicle loading caused memory pressure and driving hitches (2026-11-14)
+
+- **Cause:** Startup instantiated parked cars in distant districts, keeping their meshes and textures in memory. Ambient traffic could also load a model synchronously when a vehicle spawned or changed type.
+- **Rule:** On the Mac, request distant parked cars as the player approaches and unload untouched cars after leaving the district. Start with the immediate parking area, request more cars before they enter their draw range, and cap ambient traffic at eight on the Mac. Keep driven or moved vehicles registered. Load ambient models in the background and reuse pooled traffic of the same type. Compare render frame times and memory on the same route.
+
+### Continental GT 650 straight-line and camera stability (2026-11-13)
+
+- **Cause:** The chase view started off-axis on entry, then followed lateral velocity and added roll and shake. The bike could keep yawing briefly after a steering tap or bump.
+- **Rule:** Align the GT 650 chase camera on entry, follow chassis heading with a level horizon, and damp uncommanded yaw only while grounded and steering is released. Check steering taps in both directions and a yaw disturbance on a straight run.
+
+### Continental GT 650 banking and pushback (2026-11-13)
+
+- **Cause:** The bike inherited suspension probes that banked with the chassis, moving their contact points sideways during turns. The car drivetrain also used the same negative throttle for braking and selecting reverse.
+- **Rule:** Keep the motorcycle's suspension axis independent of roll while preserving pitch. Test signed heading and bank for both directions and recovery after releasing steering. A held brake must stay a brake after stopping. A fresh backward input from rest can provide walking-speed pushback without selecting reverse gear.
+
+### Continental GT 650 launch and steering (2026-11-13)
+
+- **Cause:** Full keyboard throttle and car-style steering lock made the light motorcycle surge and scrub speed in turns.
+- **Rule:** Ramp the throttle on launch and limit drive force for the GT 650. Scale its steering lock against expected cornering acceleration so slow turns stay tight and faster turns stay stable. Check with sustained throttle, full steering, and braking in the playable district.
+
+### Continental GT 650 needed a rideable scene (2026-11-13)
+
+- **Cause:** The district placement loaded the GLB as a static prop, so the bike never entered the vehicle roster.
+- **Rule:** Use a drivable scene for playable motorcycles. Bind the wheel and steering nodes using their Godot import names, retain the assembled chassis, and disable the donor's exploded-view clips in gameplay. Verify mounting, accelerating, steering, braking, and dismounting from the actual district spawn.
+
+### In-House Royal Enfield Continental GT 650 Cafe Racer Game-Ready Asset & Exploded View Rigging (2026-11-10)
+- **Symptom:** User requested game-ready 3D model and interactive exploded-view rig for the Royal Enfield Continental GT 650 (BS-IV / 2018–2020) based on official technical exploded-view blueprint reference pack (`media_1794259663372_c5641081.jpg`).
+- **Cause:** Initial generation had two subtle rigging gotchas: (1) Setting `fw.parent = steer_root` without resetting local coordinates caused compound transform offsets, projecting the front wheel 1.2 m forward and 1.5 m in the air; (2) In Blender coordinate conventions where $-Y$ is forward and $+Z$ is up, positive Euler X rotation causes the fork to rake backward towards the engine. The steering axis requires a negative rake angle ($-26.5^\circ$) to pitch the fork stanchions forward directly into the front axle `(0.0, -0.699, 0.330)`.
+- **Rule:** Author authentic café racer motorcycles with strict adherence to factory orthographics and technical exploded diagrams:
+  1. **Proportions**: Length 2,122 mm ($2.122$ m), width 780 mm, height 1,065 mm, wheelbase 1,398 mm ($1.398$ m), seat height 804 mm, ground clearance 174 mm.
+  2. **Chassis & Engine**: Twin-cradle tubular steel chassis with dual downtubes, swingarm cross-brace, subframe rear loop, and 648cc parallel-twin engine with 12° forward cant, 8 stacked horizontal cooling fins per cylinder, polished aluminum alternator and clutch covers, spark plugs with HT leads, and front-mounted oil cooler with braided lines.
+  3. **Wheels & Brakes**: 18-inch cross-laced wire spoked wheels (36 spokes) with hollow road tires; front 320mm floating disc rotor with 12 ventilation relief holes + black ByBre caliper; rear 240mm disc rotor with caliper; rear 42T drive sprocket and chain guard. Front and rear wheels parented to `Root_GT650` at exact axle coordinates.
+  4. **Body & Ergonomics**: Elongated 12.5 L café racer fuel tank with sculpted knee recesses and Monza flip-up chrome cap; Rocker Red finish with central cream-white racing stripe; ribbed tuck-and-roll black leather seat with aerodynamic Rocker Red rear cowl hump and white racing stripe; clip-on handlebars below the top triple clamp with round bar-end mirrors, 7-inch round chrome headlight, and twin round chrome speedometer/tachometer gauges.
+  5. **Exhaust**: Symmetrical twin sweeping chrome headers into upswept megaphone mufflers with reverse-cone tips and slotted chrome heat shields, terminating beside the rear wheel.
+  6. **Rear Suspension**: Dual gas-charged rear shocks with gold progressive coil springs and gold piggyback reservoir canisters.
+  7. **Interactive Exploded Rig**: Timeline frames 1–60 rigged with linear technical exploded-view keyframes along sub-assembly axes, with Frame 1 as the default assembled resting state. Maintain mobile budget $\le 12,000$ triangles, $\le 350$ KB GLB.
+- **Check:** `assets/models/vehicles/royal_enfield_continental_gt650/continental_gt650.glb` weighs 329.9 KB with 11,716 triangles across 13 modular mesh nodes. Passes `tests/movement_regression.gd`.
+
+### In-House 144 FPS Hero Glamour FI (2017) Game-Ready Asset & Exploded View Rigging (2026-11-10)
+- **Symptom:** User requested full blueprint-accurate detailing redesign for the 2017 Hero Glamour FI (125 cc) game asset based on factory reference pack blueprints (`media_1794256599953_1ca4ba56.jpg`), requiring strict dimensional fidelity, micro-mechanical components, authentic PBR materials, and interactive exploded-view animation.
+- **Cause:** Prototype assets lacked factory blueprint proportions (wheelbase was approximate, front mudguard arc was misaligned in fork space, and front cowl was blocky). High-fidelity vehicles require exact factory dimensions: wheelbase 1,290 mm ($1.290$ m), length 2,045 mm, width 760 mm, height 1,075 mm, ground clearance 159 mm, and seat height 790 mm.
+- **Rule:** Author game-ready motorcycles with clean hierarchical separation under `Root_Glamour_FI` (16 modular nodes):
+  1. **Frame & Chassis**: Diamond tubular steel frame with backbone, downtube, and dual lower cradle rails, gusset plates, disc horn, and swingarm pivot bushings.
+  2. **18" 5-Spoke Split Star Alloys**: Radial split star geometry with hollow-tread tires, front 240mm ventilated disc rotor with perimeter cooling drill holes + gold twin-piston caliper + hydraulic banjo line, and rear 130mm drum brake hub with torque arm and 42T sprocket.
+  3. **124.7 cc Vertical FI Engine**: Crankcase with embossed Hero alternator cover, starter motor, right clutch cover with oil sight glass, 8 silver-edged cooling fins on upright cylinder, cylinder head with forward-angled spark plug & HT lead, Keihin electronic fuel injection throttle body with rubber intake manifold, chrome kickstarter, and dual-ended toe-heel shifter.
+  4. **Exhaust System**: Polished header pipe with O2 lambda sensor, upswept matte black muffler canister, and two-tone satin silver heat shield with aerodynamic cooling slots and Allen bolts.
+  5. **Bodywork & Tank**: 12.5 L muscular sculpted fuel tank in Candy Techno Blue Metallic with silver lightning graphics, 3D front air shrouds with black intake scoops, flush aircraft alloy filler cap with 6 perimeter Allen bolts, and sporty gloss black side panels.
+  6. **Steering & Aerodynamic Cowl**: Telescopic forks with chrome stanchions and aluminum sliders, parametric front mudguard smoothly wrapping over the tire crown ($\alpha \in [-68^\circ, +52^\circ]$), sculpted wedge front cowl with trapezoidal multi-reflector headlamp, smoked mini-visor with chrome screws, flexible rubber stalk turn indicators, handlebars with switchgear and master cylinder, and digital-analog instrument console.
+  7. **Dual Stepped Seat & Rear Assembly**: Stepped saddle with red sport piping, 2-piece split aero pillion grab rail in Techno Blue metallic, upswept tail cowl with dual LED taillight, mudguard extender, and 5-step adjustable rear hydraulic shocks with red progressive coils.
+  8. **Animation**: Timeline frames 1–60 rigged with linear exploded-view keyframes along mechanical axes matching the reference pack diagram.
+  Budget: $\le 12,000$ triangles, $\le 350$ KB GLB.
+- **Check:** `assets/models/vehicles/hero_glamour_fi_2017/hero_glamour_fi_2017.glb` weighs 336.7 KB with 11,688 triangles across 16 modular nodes; passes `tests/movement_regression.gd`.
+
+### In-House 144 FPS Hero Honda CD100 (1998) Game-Ready Asset & Exploded View Rigging (2026-11-10)
+- **Symptom:** Needed an authentic, lightweight 1998 Hero Honda CD100 commuter motorcycle matching technical exploded-view reference specifications with distinct modular assemblies, 18-inch cross-laced chrome spoked wheels, horizontal sloper 4-stroke engine, and mobile-ready polygon budgets.
+- **Cause:** Commuter motorcycles require specialized structural detailing: single-cradle tubular steel chassis, horizontal forward-slanted ($14^\circ$) 97.2cc cylinder head with Keihin carburetor and kickstarter, rolled-edge chrome wheel hoops with ribbed aluminum drum brake hubs, fully enclosed black sheet-metal chain case, stamped crowned mudguards with tubular stays, and a chrome luggage rack extending behind the flat vinyl dual bench seat.
+- **Rule:** Author game-ready commuter motorcycles with clean hierarchical separation under `Root_CD100` (`CD_Frame_Chassis`, `CD_Engine_97cc`, `CD_Fuel_Tank`, `CD_Seat_Carrier`, `CD_Front_Wheel`, `CD_Rear_Wheel`, `CD_Front_Forks`, `CD_Handlebar_Controls`, `CD_Headlamp_Assembly`, `CD_Instrument_Cluster`, `CD_Fenders_Tail`, `CD_Chain_Case`, `CD_Rear_Shocks`, `CD_Swingarm`, `CD_Footpegs_Stands`, `CD_Side_Covers`, `CD_Exhaust_System`). Use point-to-point mathematical tube generation (`to_track_quat('Z', 'X')`) to prevent Euler tilt distortion, stamped U-profile crowned arcs for mudguards with proper outward normal orientation, and explicit face material indexing on bmesh primitives. Maintain budget $\le 10,000$ triangles, $\le 300$ KB GLB. Keyframe timeline frames 1–60 with linear technical exploded-view displacements along mechanical axes.
+- **Check:** `assets/models/vehicles/hero_honda_cd100/hero_honda_cd100.glb` weighs 276.8 KB with 9,898 triangles across 17 modular mesh nodes; passes `tests/movement_regression.gd`.
+
+### In-House 144 FPS Bajaj Pulsar NS200 Game-Ready Asset & Exploded View Rigging (2026-11-10)
+- **Symptom:** Needed an authentic, lightweight Indian streetfighter motorcycle (Bajaj Pulsar NS200) matching technical game-asset exploded view reference specifications with separate movable parts, clean pivots, and strict mobile polygon budgets.
+- **Cause:** Previous downloaded third-party bikes were either monolithic high-poly scans (>150k tris), lacked USD gold fork stanchions and rear Nitrox monoshock articulation, or had misaligned wheel spokes and inverted rake angles.
+- **Rule:** Author game-ready motorcycles with clean hierarchical grouping under `Root_Bike` (`Main_Frame`, `Steering_Assembly`, `Front_Wheel`, `Rear_Wheel`, `Swingarm`, `Rear_Shock`, `Engine_200cc`, `Exhaust`, `Bodywork`, `Seat`, `Tail_Assembly`). Ensure hollow tires with rounded crown road tread, 10-spoke split star alloys with radial orientation via `to_track_quat('Z', 'X')`, USD 37mm gold inverted forks with negative rake angle ($-17.1^\circ$) targeting front axle `(0, -0.68, 0.30)`, 3D helical Nitrox monoshock, and underbelly exhaust routing. Budget: $\le 8,500$ triangles, $\le 200$ KB GLB. Rig timeline frames 1–60 with interactive exploded view animation for technical asset inspections.
+- **Check:** `assets/models/vehicles/bajaj_pulsar_ns200/pulsar_ns200.glb` weighs 193 KB with 8,028 triangles across 20 mesh nodes; passes `tests/movement_regression.gd`.
+
+### Porsche-only Android roster (2026-11-09)
+- **Rule:** Keep the Porsche in the shared game scene and load the other starter vehicles on desktop. Verify the Android world, standalone Chowrastha, and bridge showcase each expose the Porsche and do not request desktop-only assets.
+
+### Vehicles excluded from Android also need runtime guards (2026-11-09)
+- **Cause:** Shared scenes and scripts loaded the tuk-tuk and bus at startup, even if Android excluded the model files.
+- **Rule:** Load platform-specific vehicles from their guarded spawn paths. Filter Android traffic profiles, placements, and bus menu actions before they can request an excluded model. Smoke-test the standalone Chowrastha scene with mobile features enabled. Its shared HUD queries the optional city systems even in free roam.
+
+### Android shipped duplicate vehicle textures and inactive models (2026-11-09)
+- **Cause:** Rigged and static vehicle imports often produced identical texture files. The all-resources export also included models whose placements could never load on Android.
+- **Rule:** Exclude inactive Android models by name. Load drivable scenes directly so their placements work when the unused donor GLB is excluded. Android presets also exclude distant placements that the mobile loader skips. Run `tools/deduplicate_android_vehicle_textures.py` after APK export, then align and sign the resulting APK. The tool redirects import paths only when the packed texture bytes match.
+
+### Validate the pull-away path from a parking spot (2026-11-09)
+
+- **Symptom:** The KTM spawned upright and could be mounted, but its front wheel was against a concrete barrier.
+- **Rule:** Check the vehicle's forward clearance against live world colliders, including roadside props. Verify it can pull away under throttle in the full district.
+
+### In-house 144 FPS Curved Passenger Auto Rickshaw (`telangana_auto_rickshaw`) (2026-11-04)
+- **Symptom:** The legacy imported auto-rickshaw GLB (`gdk_tuk_tuk.glb`) weighed 12 MB with generic styling, while simple initial box blockouts lacked the authentic curved automotive stamped sheet metal, tailored canvas canopy, and front bull-bar seen on Telangana auto-rickshaws.
+- **Cause:** Disconnect between rapid box prototyping and production-grade vehicle curvature, plus uncompressed legacy mesh data.
+- **Rule:** Author game-ready vehicles using curved subdivision topology with low-poly budgets (<3,500 tris, <200 KB GLB), separated wheel/steering nodes (`Rin`, `Rin_001`, `DriverHandlebar`), tailored canvas top with rolled rain curtains, double-tier tubular bull-bar, and authentic passenger U-door cutouts with fare meter.
+- **Check:** `assets/models/vehicles/telangana_auto_rickshaw/telangana_auto_rickshaw.glb` weighs 145.65 KB with 2,732 triangles, 41 custom assets spawned, and passes `tests/movement_regression.gd`.
+
+### Auto Rickshaw Wheel Pivot Centering, Mesh Decoupling & Orbital Flip Prevention (2026-11-04)
+- **Symptom:** When rolling forward or animating a U-turn, the wheels did not rotate in a fixed position on their axles. Instead, they swung in a 1.22-meter radius orbital arc over and through the vehicle body, plunging -1.51m underground and swapping/interchanging front and back positions on every half turn ($180^\circ$). Furthermore, the front headlight, mudguard, and suspension springs somersaulted upside-down in continuous cartwheels.
+- **Cause:**
+  1. `Rin` and `Rin_001` had their object origins left at vehicle origin `(0.0, 0.0, 0.0)`, while their mesh vertices were modeled at front axle `Y = +1.204, Z = 0.245` and rear axle `Y = -0.98, Z = 0.245`. When rotation was applied around the $X$-axis, the vertices orbited around `(0, 0, 0)`: at $180^\circ$, $+1.204$ flipped to $-1.204$ and $-0.98$ flipped to $+0.98$, swapping the front and rear wheels.
+  2. `Rin` contained 12 mesh islands, bundling the front mudguard, headlight casing, reflector lens, suspension strut, and coil springs into the rolling wheel object.
+  3. `Rin_001` bundled the static rear axle tube and differential gearbox casing into the rolling rear wheels.
+- **Rule:**
+  1. All rotating wheel meshes must have their local vertices strictly centered at `(0, 0, 0)` with the object origin placed at the exact axle coordinates (`(0.0, 1.204, 0.245)` for front, `(0.0, -0.98, 0.245)` for rear).
+  2. Wheel nodes must contain **only** rotating components (tyre, rim, hub drum). Non-rotating or steering-only components (headlight, fender, suspension strut, static axle tube) must be part of `Body` or a dedicated steering fork that yaws around $Z$ without rolling around $X$.
+- **Check:** In Blender and Godot, verify that across all animation frames and physics spins, wheel center coordinates remain fixed (`Wheelbase = 2.184m`, `Rin Z = 0.245m`, `Rin_001 Z = 0.245m`) and headlight height remains upright at `Z = 0.301m` with zero orbital displacement. Passes `tests/movement_regression.gd`.
+
+
+### Android export omitted vehicle textures required at startup (2026-11-09)
+- **Symptom:** The exported game failed to preload the TGSRTC bus and Avenger even though the source project booted.
+- **Cause:** The image wildcards in `export_presets.cfg` excluded external textures used by imported GLB scenes.
+- **Rule:** Check imported scene dependencies before excluding model images. Smoke-test an exported game pack as well as the source project.
+
 ### Benglooru Driving Feel, Camera Dynamics, Tire Visual Feedback & APK Diet (2026-11-04)
 - **Symptom:** Driving felt sluggish, floaty, and detached compared to Benglooru (`benglooru.com`). Severe understeer at speed, bounciness, horizon-locked sterile camera, zero tire smoke or traction feedback, and APK size was over 1 GB with heavy VRAM pressure on mobile.
 - **Cause:** 
@@ -28,7 +132,7 @@ Code: `scripts/vehicle/` (`vehicle_entry.gd` for getting in and out and the seat
   1. In `camera_controller.gd`, add dynamic high-frequency road rumble micro-vibration above 45 km/h, cornering roll tilt leaning the camera into turns based on yaw rate, and acceleration FOV widening with spring-arm extension.
   2. In `rigid_vehicle.gd`, maintain responsive high-speed steering authority (`high_speed_steer_share = 0.42`), sharp turn-in (`steer_rate = 3.8 rad/s`), immediate wheel return (`steer_return_rate = 6.0 rad/s`), planted suspension damping (`damping_ratio = 0.68`), and crisp tire bite (`tyre_cornering_stiffness = 18.0`). Apply matching responsive tiers across bus, tuk-tuk, and motorcycles.
   3. In `vehicle_effects.gd`, emit dynamic unshaded billboarded tire smoke puffs whenever `tyre_slip > 0.16`.
-  4. Exclude unreferenced loose vehicle textures (GLBs embed their own assets) and legacy prototype character assets, reducing APK down to ~477 MB. Enable FSR/Bilinear 3D viewport scaling (`scaling_3d_scale = 0.65`) for 120 FPS / 144 FPS stability.
+  4. Exclude verified unused vehicle textures and legacy prototype character assets, reducing APK down to ~477 MB. Enable FSR/Bilinear 3D viewport scaling (`scaling_3d_scale = 0.65`) for 120 FPS / 144 FPS stability.
 - **Check:** `tests/test_vehicle_button_controls.gd`, `tests/hud_states_regression.gd`, `tests/movement_regression.gd`, and headless Godot export verification.
 
 ### PUBG/BGMI Vehicle Button Driving Controls & Mobile Texture Pipeline (2026-11-04)

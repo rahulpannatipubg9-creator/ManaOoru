@@ -14,9 +14,6 @@ extends Node3D
 ## colliders (PhysicsServer shapes, no nodes) so cars and people cannot pass through.
 
 const DATA_PATH := "res://data/places/godavarikhani_street_life.json"
-const UTILITY_POLE_SCENE := preload("res://assets/models/utility_pole/gdk_utility_pole.glb")
-const PANIPURI_CART_SCENE := preload("res://assets/models/panipuri_cart/gdk_panipuri_cart_mobile.glb")
-const BHELPURI_STALL_SCENE := preload("res://assets/models/bhelpuri_stall/gdk_bhelpuri_stall.glb")
 const CHUNK_SIZE := 250.0
 const VIEW_DISTANCE := 450.0
 ## Busy-street stalls only within this distance of Chowrastha, where the shops are.
@@ -26,11 +23,6 @@ const STALL_SPACING := Vector2(28.0, 70.0)
 const STALL_OFFSET := 3.4
 const POLE_OFFSET := 2.7
 const POLE_SPACING := 32.0
-const UTILITY_POLE_SPACING := 96.0
-const UTILITY_POLE_OFFSET := 3.1
-const WIRE_HEIGHT := 6.45
-const WIRE_SAG := 0.55
-const WIRE_THICKNESS := 0.028
 const POLE_HEIGHT := 8.5
 const POLE_COLOR := Color("#72787b")
 const LAMP_HOUSING_COLOR := Color("#34383a")
@@ -47,7 +39,6 @@ var stall_count := 0
 var pole_count := 0
 var lamp_positions := PackedVector3Array()
 var road_obstacle_positions := PackedVector2Array()
-var utility_pole_count := 0
 var bus_stop_count := 0
 var market_slab_count := 0
 var gate_count := 0
@@ -58,7 +49,6 @@ var _street_lamp_surfaces: Dictionary = {}
 var _collecting_street_lamp := false
 var _body: RID
 var _keep_clear: Array[Vector3] = []
-var _utility_pole_transforms: Array[Transform3D] = []
 
 func build(world: Node, data: MapData) -> void:
 	name = "StreetLife"
@@ -127,10 +117,6 @@ func _add_market(point: Vector2, market_name: String) -> void:
 			market_slab_count += 1
 	_label_board(center + across * ((MARKET_ROWS * 0.5) * (MARKET_SLAB.z + MARKET_AISLE) + 1.5), across, market_name.to_upper(),
 		Color("#1f6b3a"), Color.WHITE)
-	# User-supplied snack stalls belong at the real mapped Saturday Market, not
-	# as arbitrary clutter elsewhere in the town.
-	_add_vendor_model(PANIPURI_CART_SCENE, center - along * 9.5 - across * 5.0, market_yaw)
-	_add_vendor_model(BHELPURI_STALL_SCENE, center + along * 9.0 + across * 5.0, market_yaw + PI)
 	_keep_clear.append(Vector3(center.x, center.y, 16.0))
 
 # --- Bus stops --------------------------------------------------------------------
@@ -278,8 +264,6 @@ func _add_road_furniture(road: Dictionary) -> void:
 	var rng := _rng(points[0])
 	var next_stall := rng.randf_range(STALL_SPACING.x, STALL_SPACING.y)
 	var next_pole := POLE_SPACING * 0.5
-	var next_utility := UTILITY_POLE_SPACING * 0.5
-	var previous_utility := Vector2.INF
 	var walked := 0.0
 	for index in range(1, points.size()):
 		var a := points[index - 1]
@@ -294,14 +278,6 @@ func _add_road_furniture(road: Dictionary) -> void:
 			var side := 1.0 if int(next_pole / POLE_SPACING) % 2 == 0 else -1.0
 			_add_pole(at + normal * side * (half + POLE_OFFSET), -normal * side)
 			next_pole += POLE_SPACING
-		while next_utility <= walked + length:
-			var at := a + direction * (next_utility - walked)
-			var utility_spot := at + normal * (half + UTILITY_POLE_OFFSET)
-			if _add_utility_pole(utility_spot, direction):
-				if previous_utility != Vector2.INF:
-					_add_wire_span(previous_utility, utility_spot, direction)
-				previous_utility = utility_spot
-			next_utility += UTILITY_POLE_SPACING
 		while next_stall <= walked + length:
 			var at := a + direction * (next_stall - walked)
 			if at.length() < STALL_RADIUS:
@@ -332,54 +308,6 @@ func _add_pole(spot: Vector2, toward_road: Vector2) -> void:
 	road_obstacle_positions.append(spot)
 	lamp_positions.append(Vector3(arm_end.x, base + POLE_HEIGHT - 0.45, arm_end.y))
 	pole_count += 1
-
-## User-supplied GDK-style electrical pole, converted from the downloaded model.
-## Wires are generated from the real road run so they stay aligned with streets.
-func _add_utility_pole(spot: Vector2, direction: Vector2) -> bool:
-	if not GeoProjection.is_playable(spot) or not _world.buildings.is_clear(spot, 1.2) or _on_other_road(spot, 0.8):
-		return false
-	var pos := Vector3(spot.x, _ground(spot), spot.y)
-	var yaw := atan2(direction.x, direction.y)
-	_utility_pole_transforms.append(Transform3D(Basis(Vector3.UP, yaw), pos))
-	_keep_clear.append(Vector3(spot.x, spot.y, 1.8))
-	road_obstacle_positions.append(spot)
-	utility_pole_count += 1
-	return true
-
-func _add_vendor_model(scene: PackedScene, spot: Vector2, yaw: float) -> void:
-	if not _world.buildings.is_clear(spot, 2.5):
-		return
-	var vendor := scene.instantiate() as Node3D
-	vendor.name = "SaturdayMarketVendor"
-	vendor.position = Vector3(spot.x, _ground(spot), spot.y)
-	vendor.rotation.y = yaw
-	# User-provided USDZ/cart sources use centimetres; Godot's world uses metres.
-	vendor.scale = Vector3.ONE * 0.01
-	add_child(vendor)
-
-## Three sagging overhead conductors between consecutive utility poles. This is
-## visual only: it follows road geometry but has no collision.
-func _add_wire_span(a: Vector2, b: Vector2, direction: Vector2) -> void:
-	var across := direction.orthogonal()
-	for offset in [-0.22, 0.0, 0.22]:
-		var previous: Vector2 = a + across * offset
-		var pieces := maxi(2, ceili(a.distance_to(b) / 12.0))
-		for step in range(1, pieces + 1):
-			var t := float(step) / pieces
-			var current: Vector2 = a.lerp(b, t) + across * offset
-			var sag := sin(PI * t) * WIRE_SAG
-			_append_wire_segment(previous, current, WIRE_HEIGHT - sag)
-			previous = current
-
-func _append_wire_segment(a: Vector2, b: Vector2, height: float) -> void:
-	var direction := (b - a).normalized()
-	var side := direction.orthogonal() * WIRE_THICKNESS
-	var surface := _surface_for(a.lerp(b, 0.5))
-	surface.quad(Vector3(a.x + side.x, _ground(a) + height, a.y + side.y),
-		Vector3(b.x + side.x, _ground(b) + height, b.y + side.y),
-		Vector3(b.x - side.x, _ground(b) + height, b.y - side.y),
-		Vector3(a.x - side.x, _ground(a) + height, a.y - side.y),
-		Vector3.UP, Color("#242424"), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, false)
 
 ## Busy spots only: a stall needs shops within reach and open ground under it.
 func _add_stall(spot: Vector2, toward_road: Vector2, along: Vector2, rng: RandomNumberGenerator) -> void:
@@ -608,8 +536,6 @@ func _commit() -> void:
 	material.vertex_color_use_as_albedo = true
 	material.vertex_color_is_srgb = true
 	material.roughness = 0.8
-	# Wires are thin horizontal ribbons. The player usually views them from
-	# below, so they must render on both faces instead of only casting a shadow.
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for cell in _surfaces:
 		var instance := MeshInstance3D.new()
@@ -628,22 +554,3 @@ func _commit() -> void:
 		instance.visibility_range_end = VIEW_DISTANCE
 		add_child(instance)
 	_street_lamp_surfaces.clear()
-
-	if not _utility_pole_transforms.is_empty():
-		var temp_pole := UTILITY_POLE_SCENE.instantiate()
-		var pole_mesh_inst: MeshInstance3D = temp_pole.get_node_or_null("Cylinder_009") as MeshInstance3D
-		if pole_mesh_inst and pole_mesh_inst.mesh:
-			var multimesh := MultiMesh.new()
-			multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			multimesh.mesh = pole_mesh_inst.mesh
-			multimesh.instance_count = _utility_pole_transforms.size()
-			for i in _utility_pole_transforms.size():
-				multimesh.set_instance_transform(i, _utility_pole_transforms[i])
-			var pole_instance := MultiMeshInstance3D.new()
-			pole_instance.name = "UtilityPolesMultiMesh"
-			pole_instance.multimesh = multimesh
-			if pole_mesh_inst.get_active_material(0):
-				pole_instance.material_override = pole_mesh_inst.get_active_material(0)
-			pole_instance.visibility_range_end = 180.0 if OS.has_feature("mobile") else VIEW_DISTANCE
-			add_child(pole_instance)
-		temp_pole.queue_free()

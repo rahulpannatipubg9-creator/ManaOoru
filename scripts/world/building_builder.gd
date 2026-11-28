@@ -61,6 +61,12 @@ const MOBILE_HOUSE_VIEW_DISTANCE := 260.0
 ## while reproducing a real district so walls, roofs and collision preserve the
 ## surveyed OSM/Microsoft footprint exactly.
 const USE_DECORATIVE_HOUSE_MODELS := false
+const HOUSE_0758_FOOTPRINT := "osm/way/599290112"
+const HOUSE_0758_MODEL := "res://assets/models/houses/house_0758.glb"
+const HOUSE_0758_FRONT_BEARING := 42.9243345
+const HOUSE_0758_FRONT_WIDTH := 7.578938
+const HOUSE_0758_DEPTH := 13.352619
+const HOUSE_0758_ROOF_HEIGHT := 6.3
 const KIND_FACADE := 0.0
 const KIND_PLAIN := 1.0
 const KIND_ROOF := 2.0
@@ -96,6 +102,7 @@ const APRON_HEIGHT := 0.45
 var footprints: Array[PackedVector2Array] = []
 ## Called with no arguments, returns the map point to build around first.
 var stream_radius := 650.0
+var compact_streaming := false
 var stream_budget_usec := 2000
 var stream_enabled := true
 var _stream_nodes: Dictionary = {}
@@ -118,6 +125,7 @@ var _tank_mesh: CylinderMesh
 var _main_road_grid: Dictionary = {}
 var _road_grid: Dictionary = {}
 var _house_meshes: Array[Mesh] = []
+var _house_0758_scene: PackedScene
 ## Number of footprints drawn with a detailed house model.
 var house_model_count := 0
 var _resort_timer := 0.0
@@ -162,6 +170,7 @@ func setup(data: MapData, is_excluded: Callable) -> void:
 	_road_grid.clear()
 	_sign_road_grid.clear()
 	measured_height_count = 0
+	_house_0758_scene = null
 	name = "Buildings"
 	_material = ShaderMaterial.new()
 	_material.shader = preload("res://shaders/building.gdshader")
@@ -210,6 +219,8 @@ func setup(data: MapData, is_excluded: Callable) -> void:
 			style.theatre_frontage = true
 		if appearance_references.has(reference_key):
 			style = apply_photo_reference(style, appearance_references[reference_key])
+		if reference_key == HOUSE_0758_FOOTPRINT:
+			_fit_house_0758(points, style)
 		# Keep source use tags separate from the randomly chosen visual finish.
 		var gps := GeoProjection.map_to_lon_lat(_centroid(points))
 		var building_id := "osm/way/%s" % str(building.osm_id) if building.has("osm_id") else "%s@%.8f,%.8f" % [str(building.source), gps[0], gps[1]]
@@ -217,7 +228,7 @@ func setup(data: MapData, is_excluded: Callable) -> void:
 			"tags": building.tags.duplicate(true), "base": style.base, "floors": style.floors,
 			"wall_height": style.get("wall_height", style.floors * FLOOR_HEIGHT + PLINTH),
 			"appearance_evidence": style.get("appearance_evidence", {})})
-		if USE_DECORATIVE_HOUSE_MODELS:
+		if USE_DECORATIVE_HOUSE_MODELS and not style.has("house_0758_transform"):
 			_fit_house_model(points, absf(area), style, building.tags)
 		_styles.append(style)
 		var cell := _cell(_centroid(points))
@@ -465,7 +476,7 @@ func _process(delta: float) -> void:
 		_start_worker_chunk(cell)
 
 func _refresh_stream(center: Vector2) -> void:
-	var is_mobile := OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
+	var is_mobile := compact_streaming or OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
 	var load_distance := stream_radius + CHUNK_SIZE * (0.5 if is_mobile else 1.0)
 	var unload_distance := load_distance + CHUNK_SIZE * (0.75 if is_mobile else 2.0)
 	var max_cached := 6 if is_mobile else MAX_CACHED_CHUNKS
@@ -531,6 +542,8 @@ func _worker_mesh_chunk(cell: Vector2i, data: Dictionary) -> void:
 	var houses: Array[Array] = data.houses
 	for index in _chunks[cell]:
 		var style: Dictionary = _styles[index]
+		if style.has("house_0758_transform"):
+			continue # The imported scene supplies both the render mesh and collision.
 		if style.has("house"):
 			var hidden := MeshSurface.new()
 			_append_building(hidden, footprints[index], style, tanks)
@@ -575,6 +588,13 @@ func _commit_chunk(cell: Vector2i, surface: MeshSurface, tanks: Array[Transform3
 			var facade := preload("res://scripts/world/ashok_theatre_facade.gd").build(mount.wall_a,mount.wall_b,mount.normal,building_metadata[mount.building_index].base)
 			chunk.add_child(facade)
 	for index in _chunks[cell]:
+		if _styles[index].has("house_0758_transform"):
+			var house := _house_0758_scene.instantiate() as Node3D
+			house.name = "House0758"
+			house.transform = _styles[index].house_0758_transform
+			for geometry: GeometryInstance3D in house.find_children("*", "GeometryInstance3D", true, false):
+				geometry.visibility_range_end = stream_radius
+			chunk.add_child(house)
 		if str(building_metadata[index].id).trim_suffix(".0") == preload("res://scripts/world/cinema_poster_wall.gd").BUILDING_ID:
 			chunk.add_child(preload("res://scripts/world/cinema_poster_wall.gd").build(footprints[index], building_metadata[index].base))
 	var mesh_instance := MeshInstance3D.new()
@@ -842,6 +862,36 @@ static func apply_photo_reference(style: Dictionary, reference: Dictionary) -> D
 	style.appearance_evidence.merge(prior)
 	style.appearance_evidence["photo_reference"] = reference.duplicate(true)
 	return style
+
+## Fit the measured model to its source frontage at the existing building base.
+func _fit_house_0758(points: PackedVector2Array, style: Dictionary) -> void:
+	if points.size() != 4 or not ResourceLoader.exists(HOUSE_0758_MODEL):
+		return
+	var bearing := deg_to_rad(HOUSE_0758_FRONT_BEARING)
+	var facing := Vector2(sin(bearing), -cos(bearing))
+	for i in points.size():
+		var a := points[i]
+		var b := points[(i + 1) % points.size()]
+		var edge := b - a
+		var outward := Vector2(edge.y, -edge.x).normalized()
+		if facing.dot(outward) < 0.9999 or absf(edge.length() - HOUSE_0758_FRONT_WIDTH) > 0.01:
+			continue
+		var midpoint := (a + b) * 0.5
+		var depth := 0.0
+		for point in points:
+			depth = maxf(depth, (midpoint - point).dot(outward))
+		if absf(depth - HOUSE_0758_DEPTH) > 0.01:
+			return
+		_house_0758_scene = load(HOUSE_0758_MODEL) as PackedScene
+		if _house_0758_scene == null:
+			return
+		var front := Vector3(outward.x, 0.0, outward.y)
+		var pivot := GeoProjection.map_to_world(midpoint - outward * HOUSE_0758_DEPTH * 0.5, style.base)
+		style.house_0758_transform = Transform3D(Basis(Vector3.UP.cross(front), Vector3.UP, front), pivot)
+		style.floors = 2
+		style.wall_height = HOUSE_0758_ROOF_HEIGHT
+		style.tank = false
+		return
 
 func _load_house_models() -> void:
 	for model in HOUSE_MODELS:

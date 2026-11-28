@@ -49,7 +49,7 @@ func setup(game: Node) -> void:
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	if OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios"):
+	if _world.stream_distant_vehicles or OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios"):
 		sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	else:
 		sky.process_mode = Sky.PROCESS_MODE_REALTIME
@@ -92,21 +92,7 @@ func setup(game: Node) -> void:
 		lamp.add_child(lens)
 	lamp_count = _lamps.size()
 	for vehicle: Node3D in _game.vehicles:
-		if vehicle is GdkHelicopter:
-			continue
-		var pair: Array[SpotLight3D] = []
-		for side: float in [-0.65, 0.65]:
-			var light := SpotLight3D.new()
-			light.position = Vector3(side, 0.70, 1.85)
-			light.rotation.y = PI
-			light.spot_range = 32.0
-			light.spot_angle = 34.0
-			light.light_color = Color("#fff2d2")
-			light.shadow_enabled = false
-			light.light_energy = 0.0
-			vehicle.add_child(light)
-			pair.append(light)
-		_headlights.append({"vehicle": vehicle, "lights": pair})
+		register_vehicle(vehicle)
 	_build_rain()
 	_build_splashes()
 	ambience = CityAmbience.new()
@@ -117,6 +103,28 @@ func setup(game: Node) -> void:
 	thunder.volume_db = -10.0
 	add_child(thunder)
 	apply_state()
+
+func register_vehicle(vehicle: Node3D) -> void:
+	if vehicle is GdkHelicopter:
+		return
+	var pair: Array[SpotLight3D] = []
+	for side: float in [-0.65, 0.65]:
+		var light := SpotLight3D.new()
+		light.position = Vector3(side, 0.70, 1.85)
+		light.rotation.y = PI
+		light.spot_range = 32.0
+		light.spot_angle = 34.0
+		light.light_color = Color("#fff2d2")
+		light.shadow_enabled = false
+		light.light_energy = 0.0
+		vehicle.add_child(light)
+		pair.append(light)
+	_headlights.append({"vehicle": vehicle, "lights": pair})
+
+func unregister_vehicle(vehicle: Node3D) -> void:
+	for i in range(_headlights.size() - 1, -1, -1):
+		if _headlights[i].vehicle == vehicle:
+			_headlights.remove_at(i)
 
 func set_weather(raining: bool) -> void:
 	auto_weather = false

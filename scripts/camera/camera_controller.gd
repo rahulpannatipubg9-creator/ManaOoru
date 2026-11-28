@@ -19,6 +19,8 @@ enum ViewMode { THIRD_PERSON, FIRST_PERSON }
 ## Seconds without mouse or touch look before the driving camera swings back behind the car.
 ## Motorcycle view: follow interpolated motion without inheriting chassis roll.
 @export var stabilized_vehicle_mount := false
+## Use the chassis heading and a level horizon for the motorcycle chase view.
+@export var steady_vehicle_chase := false
 @export var chase_delay: float = 1.0
 @export var chase_stiffness: float = 3.0
 @export var chase_pitch: float = -0.2
@@ -350,6 +352,15 @@ func _max_pitch() -> float:
 
 ## GTA-style chase camera: once the player stops looking around, the camera eases
 ## back behind the car's direction of travel, faster the quicker the car goes.
+func align_vehicle_chase_on_entry() -> void:
+	if not steady_vehicle_chase or view_mode != ViewMode.THIRD_PERSON:
+		return
+	_yaw = _forward_yaw()
+	_pitch = chase_pitch
+	_free_yaw = 0.0
+	_apply_orbit_rotation()
+	reset_physics_interpolation()
+
 func _update_chase(delta: float) -> void:
 	var body := get_parent() as Node3D
 	if body == null or not body.has_method("recover_vehicle"):
@@ -360,12 +371,12 @@ func _update_chase(delta: float) -> void:
 	var speed := Vector2(velocity.x, velocity.z).length()
 
 	# Dynamic speed road rumble (subtle road vibration above 45 km/h / 12 m/s)
-	var target_vibe := clampf((speed - 12.0) / 25.0, 0.0, 1.0) * 0.016
+	var target_vibe := 0.0 if steady_vehicle_chase else clampf((speed - 12.0) / 25.0, 0.0, 1.0) * 0.016
 	_vehicle_vibe = lerpf(_vehicle_vibe, target_vibe, 1.0 - exp(-6.0 * delta))
 
 	# Dynamic cornering roll tilt (camera leans into turns with centrifugal force)
 	var target_roll := 0.0
-	if body is RigidBody3D:
+	if body is RigidBody3D and not steady_vehicle_chase:
 		var yaw_rate: float = (body as RigidBody3D).angular_velocity.y
 		target_roll = clampf(-yaw_rate * 0.035, -0.065, 0.065)
 	_vehicle_roll = lerpf(_vehicle_roll, target_roll, 1.0 - exp(-8.0 * delta))
@@ -381,7 +392,7 @@ func _update_chase(delta: float) -> void:
 		return
 	var forward: Vector3 = body.forward_direction() if body.has_method("forward_direction") else body.global_basis.z
 	# Follow the direction of travel (so a slide shows the car sideways), but stay behind it when reversing.
-	var heading := Vector3(velocity.x, 0.0, velocity.z) if velocity.dot(forward) > 0.0 else forward
+	var heading := forward if steady_vehicle_chase or velocity.dot(forward) <= 0.0 else velocity
 	var weight := 1.0 - exp(-chase_stiffness * clampf(speed / 6.0, 0.3, 1.0) * delta)
 	_yaw = lerp_angle(_yaw, atan2(heading.x, heading.z) + PI, weight)
 	_pitch = lerpf(_pitch, chase_pitch, weight * 0.5)

@@ -1,8 +1,6 @@
 extends Node3D
-## A small fictional market activity at verified-clear roadside positions.
-const PROP_DIR := "res://assets/models/market_street/"
+## Market shops and delivery stops at verified-clear roadside positions.
 const RESIDENT := preload("res://scenes/world/pedestrian.tscn")
-const PANIPURI := preload("res://assets/models/panipuri_cart/gdk_panipuri_cart_mobile.glb")
 var game: Node
 var world: Node
 var shops: Array[Dictionary] = []
@@ -45,16 +43,7 @@ func setup(owner_game: Node) -> void:
 	parcel.material_override = material
 	parcel.hide()
 	add_child(parcel)
-	print("Market Street: %d clear roadside stalls, %d shopkeepers" % [shops.size(), keepers.size()])
-
-func _prop(file: String, parent: Node3D, at := Vector3.ZERO) -> Node3D:
-	var asset := load(PROP_DIR + file + ".glb") as PackedScene
-	var visual := asset.instantiate() as Node3D
-	parent.add_child(visual)
-	visual.position = at
-	for mesh: Node in visual.find_children("*", "MeshInstance3D", true, false):
-		mesh.visibility_range_end = 180.0
-	return visual
+	print("Market Street: %d clear roadside stops, %d shopkeepers" % [shops.size(), keepers.size()])
 
 func _add_stall(spot: Dictionary, index: int) -> void:
 	var stand := Node3D.new()
@@ -66,29 +55,6 @@ func _add_stall(spot: Dictionary, index: int) -> void:
 	stand.rotation.y = atan2(facing.x, facing.y)
 	stalls.append(stand)
 	var title: String = ["Market Chai Corner", "Market Fresh Produce", "Market Street Snacks"][index]
-	if index == 0:
-		_prop("tea_stall", stand)
-	elif index == 1:
-		_prop("vegetable_cart", stand)
-	else:
-		var cart := PANIPURI.instantiate() as Node3D
-		stand.add_child(cart)
-		# The source uses centimetres, matching StreetLifeBuilder.
-		cart.scale = Vector3.ONE * 0.01
-	_prop("market_shopfront", stand, Vector3(0, 0, -2.0))
-	var assets := preload("res://scripts/gameplay/city_assets.gd")
-	# Small local details on the fictional stall facade, clear of the walking aisle.
-	assets.box(stand,Vector3(0,3.45,-2.1),Vector3(3.6,.15,1.3),Color("bdb49b"))
-	assets.cylinder(stand,Vector3(.9,3.9,-2.1),.42,.8,Color("323a40"))
-	for x in [-1.55,1.55]:
-		assets.box(stand,Vector3(x,2.8,-1.45),Vector3(.05,.7,.05),Color("434b50"))
-	assets.box(stand,Vector3(0,3.1,-1.45),Vector3(3.1,.05,.05),Color("434b50"))
-	_prop("wooden_stool", stand, Vector3(-1.4, 0, 1.45))
-	_prop("wooden_stool", stand, Vector3(-0.8, 0, 1.45))
-	_prop("parked_scooter", stand, Vector3(2.4, 0, 0))
-	_solid(stand, Vector3(0, 0.8, 0), Vector3(2.5, 1.6, 1.3))
-	_solid(stand, Vector3(0, 1.65, -2.0), Vector3(3.4, 3.3, 0.4))
-	_solid(stand, Vector3(2.4, 0.7, 0), Vector3(0.6, 1.4, 1.8))
 	var entrance: Vector3 = stand.to_global(Vector3(0, 0, 2.1))
 	var record := {"name": title, "kind": ["tea", "greengrocer", "fast_food"][index], "position": entrance, "market_id": index}
 	shops.append(record)
@@ -119,16 +85,6 @@ func _add_stall(spot: Dictionary, index: int) -> void:
 	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sign.visibility_range_end = 55.0
 	stand.add_child(sign)
-
-func _solid(parent: Node3D, at: Vector3, size: Vector3) -> void:
-	var body := StaticBody3D.new()
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	collision.shape = shape
-	body.add_child(collision)
-	parent.add_child(body)
-	body.position = at
 
 func open_shop(record: Dictionary) -> void:
 	var life: Node = game.city_life

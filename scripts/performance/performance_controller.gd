@@ -6,6 +6,7 @@ var _timer := 0.0
 var _detail_nodes: Array[GeometryInstance3D] = []
 var _base_distances: Dictionary = {}
 var _shadow_defaults: Dictionary = {}
+var _default_traffic_cap := 0
 var _default_camera_far := 2000.0
 var active_ambient_count := 0
 var active_ai_count := 0
@@ -26,6 +27,9 @@ func sample_hardware_metrics() -> Dictionary:
 func setup(owner_game: Node) -> void:
 	game = owner_game
 	settings.load_from()
+	var traffic: Node = game.get_node("World").traffic
+	if traffic:
+		_default_traffic_cap = traffic.max_active_vehicles
 	# Cache static detail references once; never scan the whole scene each frame.
 	for geometry: GeometryInstance3D in game.get_node("World").find_children("*", "GeometryInstance3D", true, false):
 		if geometry.get_parent().name.begins_with("BuildingChunk_"): continue
@@ -43,6 +47,9 @@ func apply_settings() -> void:
 	var budget: Dictionary = settings.values
 	Engine.max_fps = int(budget.fps)
 	get_viewport().scaling_3d_scale = budget.scale
+	var world := game.get_node("World")
+	if world.stream_distant_vehicles and world.traffic:
+		world.traffic.max_active_vehicles = mini(8, mini(_default_traffic_cap, int(budget.actors)))
 	var buildings = game.get_node("World").buildings
 	buildings.apply_view_distance(budget.distance)
 	buildings.stream_budget_usec = 1500 if settings.values.distance <= 550.0 else 2500

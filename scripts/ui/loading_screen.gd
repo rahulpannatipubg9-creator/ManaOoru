@@ -135,6 +135,7 @@ func _enter_game(scene: PackedScene) -> void:
 	var world: Node = _game.get_node("World")
 	# Named through the instance: the class name here would load the world with the title.
 	var world_script: GDScript = world.get_script()
+	world.stream_distant_vehicles = OS.has_feature("macos")
 	world_script.set("async_build", true)
 	world.progress.connect(_on_world_progress)
 	# Deferred so main.gd, which awaits the same signal, finishes its set-up first.

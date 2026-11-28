@@ -121,7 +121,7 @@ func _screen_up() -> bool:
 	return _settings.panel.visible or (is_instance_valid(_game.city_life) and _game.city_life.has_modal())
 
 func _menu_up() -> bool:
-	return panel.visible or _screen_up()
+	return panel.visible or _screen_up() or _lobby_open() or _game._match_needs_cursor()
 
 func _lobby_open() -> bool:
 	return is_instance_valid(_hud.multiplayer_panel) and _hud.multiplayer_panel.visible

@@ -13,6 +13,11 @@ storefront allocation (`docs/STOREFRONT_ALLOCATION_FIX.md`), imported exteriors 
 
 ## Entries
 
+### MacBook Air memory budget (2026-11-14)
+
+- **Cause:** Fullscreen Retina rendering and desktop-size chunk caches put more pressure on the M1 MacBook Air's unified memory during district exploration.
+- **Rule:** Use the base viewport resolution for the Mac fullscreen build and apply the tighter mobile building-cache distances. Keep the player-facing map and collisions available as chunks stream. Compare frame pacing and macOS physical footprint on the same route.
+
 ### Mobile chunk cache and 144 FPS thermal throttling induced severe stutter and zRAM thrashing (2026-11-04)
 - **Symptom:** On Xiaomi Pad 7 (Adreno 732, 8GB RAM, 3.2K display), the game suffered heavy frame drops (15–25 FPS) and persistent lag after previously running smooth.
 - **Cause:** Two compounding issues:

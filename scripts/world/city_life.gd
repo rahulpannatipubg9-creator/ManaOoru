@@ -60,6 +60,10 @@ func setup(game: Node) -> void:
 	_game.hud.set_coins(8)
 	for vehicle: Node3D in game.vehicles:
 		fuel[str(vehicle.name)] = 70.0
+	var placements := _world.get_node_or_null("CustomPlacements") as CustomAssetPlacements
+	if placements:
+		for vehicle_name in placements.deferred_vehicle_names:
+			fuel[vehicle_name.validate_node_name()] = 70.0
 	_hints = FirstUseHints.new(FirstUseHints.PATH if save_enabled else "")
 	load_progress()
 	community = CommunityController.new()

@@ -73,9 +73,9 @@ def run_blender_processor(
     return report
 
 def run_godot_import():
-    """Runs Godot headless import to generate .import file for the new GLB."""
+    """Runs Godot headless editor to compile and generate .import file for the new GLB."""
     print("\n--- Registering Asset with Godot Engine ---")
-    proc = subprocess.run([GODOT_PATH, "--headless", "--import"], cwd=PROJECT_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    proc = subprocess.run([GODOT_PATH, "--headless", "--editor", "--quit"], cwd=PROJECT_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if proc.returncode != 0:
         print("Godot import warning/notice:\n" + proc.stdout[:500])
 
@@ -113,7 +113,7 @@ def run_pipeline(
     # Preliminary category prediction from name
     prelim_category = "debris" if any(k in slug for k in ["brick", "debris", "stone"]) else (
         "foliage" if any(k in slug for k in ["tree", "plant", "palm", "banana"]) else (
-            "vehicles" if any(k in slug for k in ["car", "suv", "auto", "bike", "truck"]) else (
+            "vehicles" if any(k in slug for k in ["car", "suv", "auto", "bike", "truck", "motorcycle", "honda", "hero", "cd100", "scooter"]) else (
                 "market_street" if any(k in slug for k in ["stall", "cart", "chai", "tea"]) else (
                     "furniture" if any(k in slug for k in ["sofa", "chair", "table"]) else (
                         "city_props/road" if any(k in slug for k in ["barrier", "sign", "pylon"]) else "city_props"

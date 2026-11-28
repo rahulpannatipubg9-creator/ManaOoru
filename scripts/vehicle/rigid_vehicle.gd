@@ -46,6 +46,8 @@ const PERSON_HIT_COOLDOWN := 0.8
 
 ## Service-brake deceleration (m/s²).
 @export var braking_acceleration := 9.0
+## Optional powered acceleration limit in m/s². Zero uses the full drivetrain force.
+@export var max_drive_acceleration := 0.0
 ## Drag coefficient × frontal area (m²).
 @export var drag_area := 1.5
 @export var rolling_resistance := 0.015
@@ -360,10 +362,12 @@ func _physics_process(delta: float) -> void:
 	_update_steering(input.x, delta)
 
 	# Pressing against the direction of travel (S while rolling forward, W while reversing) brakes.
-	var braking := controlled and ((throttle < -0.01 and current_speed > HOLD_SPEED) or (throttle > 0.01 and current_speed < -HOLD_SPEED))
+	var braking := controlled and _service_brake_requested(throttle)
 	var drive_force := 0.0
 	if controlled and not braking and not handbrake_pressed:
-		drive_force = gearbox.update(current_speed, throttle, wheel_radius, delta)
+		drive_force = _drive_force(throttle, delta)
+		if max_drive_acceleration > 0.0 and throttle > 0.0:
+			drive_force = minf(drive_force, max_drive_acceleration * mass)
 	drive_force *= (0.0 if condition <= 0.0 else lerpf(0.35, 1.0, condition / 100.0))
 	if road_speed_limit > 0.0 and drive_force > 0.0:
 		drive_force *= clampf((road_speed_limit - current_speed) / (road_speed_limit * 0.05), 0.0, 1.0)
@@ -381,11 +385,20 @@ func _physics_process(delta: float) -> void:
 	_update_visuals()
 	_update_rearview_mirror()
 
+func _service_brake_requested(throttle: float) -> bool:
+	return (throttle < -0.01 and current_speed > HOLD_SPEED) or (throttle > 0.01 and current_speed < -HOLD_SPEED)
+
+func _drive_force(throttle: float, delta: float) -> float:
+	return gearbox.update(current_speed, throttle, wheel_radius, delta)
+
 ## Speed-sensitive lock, eased so the wheel turns rather than snaps, self-centring
 ## when released, and pointing the front wheels into a slide when the player is
 ## not steering.
+func _steering_lock() -> float:
+	return max_steer_angle * lerpf(1.0, high_speed_steer_share, clampf(absf(current_speed) / 30.0, 0.0, 1.0))
+
 func _update_steering(steer_input: float, delta: float) -> void:
-	var lock := max_steer_angle * lerpf(1.0, high_speed_steer_share, clampf(absf(current_speed) / 30.0, 0.0, 1.0))
+	var lock := _steering_lock()
 	if absf(steer_input) > 0.01:
 		_steer = move_toward(_steer, -steer_input * lock, steer_rate * delta)
 		return
@@ -419,9 +432,12 @@ func _read_gear_input() -> void:
 func _spring_stiffness() -> float:
 	return vehicle_mass * 0.25 * pow(TAU * suspension_frequency, 2.0)
 
+func _suspension_up() -> Vector3:
+	return global_basis.y
+
 func _apply_wheels(delta: float, drive_force: float, brake: float) -> void:
 	var space := get_world_3d().direct_space_state
-	var up := global_transform.basis.y
+	var up := _suspension_up()
 	var stiffness := _spring_stiffness()
 	var damping := 2.0 * suspension_damping_ratio * sqrt(stiffness * vehicle_mass * 0.25)
 	var static_compression := vehicle_mass * 0.25 * _gravity / stiffness
@@ -475,7 +491,7 @@ func _apply_wheels(delta: float, drive_force: float, brake: float) -> void:
 		apply_force(up * load, contact - global_position)
 
 		var steer := _steer if index < 2 else 0.0
-		var heading := global_transform.basis.z.rotated(up, steer)
+		var heading := global_basis.z.rotated(up, steer)
 		var wheel_forward := (heading - normal * heading.dot(normal)).normalized()
 		var wheel_side := normal.cross(wheel_forward).normalized()
 		var point_velocity := linear_velocity + angular_velocity.cross(contact - (global_transform * center_of_mass))
