@@ -93,6 +93,31 @@ Custom assets are recorded in [`data/world/custom_placements.json`](file:///User
 
 ## 5. Entries & Lessons Learned
 
+### Sign textures typeset in Blender came out washed out, and GLBs shipped 1 MB PNGs (2026-11-29)
+- **Symptom:** The first traffic-booth sign atlas rendered maroon as pink. The booth and barricade GLBs were 1.3 MB each.
+- **Cause:** (1) The Workbench renderer reads `material.diffuse_color` as linear, so sRGB picker values came out lighter. (2) With `export_image_format='AUTO'` the glTF exporter writes a packed image in its *original* format. Setting `image.file_format='JPEG'` does not convert an image that was loaded from a PNG.
+- **Rule:** Convert sRGB to linear before you assign Workbench colours (see the `sign_lib` text block in `assets/models/traffic_police/source/ramagundam_traffic_police_props.blend`). To ship JPEG, `save_render()` the image to a `.jpg`, load and pack that file, and swap it into the material. Keep PNG only for textures that need alpha (wire mesh, foliage).
+- **Check:** The booth GLB went from 1306 KB to 220 KB, and Godot reports the barricade mesh as `transparency=2` (alpha scissor 0.5).
+
+### Node names ending in `_Wheel` turn into VehicleWheel3D on import (2026-11-29)
+- **Symptom:** The imported `indian_roadster_bicycle.glb` had nodes `Front` and `Rear` instead of `Front_Wheel` and `Rear_Wheel`, so lookups by name returned null.
+- **Cause:** Godot's scene importer reads name suffixes (`-wheel`/`_wheel`, `-col`, `-rigid`, `-vehicle`, `-noimp` and others) as import hints. It strips the suffix and builds a `VehicleWheel3D`.
+- **Rule:** Never end a Blender object name with a Godot hint suffix unless you want that node type. Put the part first: `Wheel_Front`, `Wheel_Rear`. After import, print the node names before you write code that finds them.
+- **Check:** The scratch model check lists `Wheel_Front` and `Wheel_Rear`, and a 180° spin moves neither wheel's centre (0.000 m).
+
+### `.blend` files inside `res://` slow every import and add duplicate textures (2026-11-29)
+- **Symptom:** `godot --headless --editor --quit` ran past 5 minutes, and `textures/` folders of PNGs appeared next to the new GLBs.
+- **Cause:** Godot imports any `.blend` it finds by launching Blender. That re-imported each source file as a second scene with its own textures.
+- **Rule:** Keep Blender sources in a `source/` folder that has an empty `.gdignore` (for example `assets/models/tea_stall/source/`). Ship only the GLB and its extracted textures.
+- **Check:** `ls assets/models/<asset>/` shows no `*.blend.import` and no `textures/` folder, and the editor import pass finishes.
+
+
+### Scripted UV pack silently did nothing, so the atlas bake overlapped (2026-11-29)
+- **Symptom:** The first baked atlas of `godavarikhani_tea_stall` showed the sachet stripes on the counter, sign and bench.
+- **Cause:** `bpy.ops.uv.pack_islands()` from an MCP script only packs *UV-selected* islands. With UV sync off nothing was UV-selected, so islands stayed at 1 UV unit per metre (total UV area 27.7) and every part baked on top of the others.
+- **Rule:** Set `tool_settings.use_uv_select_sync = True` and select all before `smart_project` and `pack_islands`, then print the total UV area: it must be below 1.0 before you bake. Keep a hidden copy of the joined mesh with its per-part materials before swapping in the atlas material, so a re-bake doesn't need a rebuild.
+- **Check:** UV area printed 0.741 after the fix. The Godot load check reported 916 tris with albedo, roughness and metal textures.
+
 ### Blender Default Cube Cleanup & Orphan Purging (2026-11-10)
 - **Symptom:** Procedural generator scripts or imported models overlapped with the $2\text{m} \times 2\text{m} \times 2\text{m}$ default Blender Cube at $(0, 0, 0)$, leaving stray cubes or orphaned mesh data intersecting the vehicle body.
 - **Cause:** When Blender initializes a default session, the starter cube remains in the primary collection unless explicitly deleted before building primitives, or remains as an orphaned data block (`Mesh: Cube, users=0`).

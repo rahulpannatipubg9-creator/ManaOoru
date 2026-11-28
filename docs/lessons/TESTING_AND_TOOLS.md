@@ -22,6 +22,18 @@ in `tools/captures/`.
 
 ## Entries
 
+### Bike wheel checks measured the wrong mesh and a spinning box (2026-11-29)
+- **Symptom:** The first `retro_roadster_regression.gd` reported both wheels 0.107 m under the ground and then a 0.122 m tyre radius, but the bike was fine.
+- **Cause:** (1) A wheel's *world* AABB grows as it spins, so its bottom drops below the tyre. (2) `find_children("*", "MeshInstance3D")` on `FrontLeftWheel` returns the base scene's hidden `Tyre` mesh first, not the reparented bike wheel.
+- **Rule:** Find a motorcycle wheel mesh by its GLB name (`find_child("Wheel_Front")`). Measure contact as axle height minus the local-AABB radius, not the world AABB bottom.
+- **Check:** `tests/retro_roadster_regression.gd` prints `ground_gap` 0.007 (front) and -0.014 (rear).
+
+### Headless model checks hung forever on a script error (2026-11-29)
+- **Symptom:** A `godot --headless --script` check of a GLB never exited (20+ minutes), and nothing appeared in the filtered output.
+- **Cause:** The script added the model in `_init()`, where nodes are not yet inside the tree, so `global_transform` errored. A SceneTree script that errors before `quit()` keeps running forever.
+- **Rule:** Add models and measure them in the first `_process()` call (or after `await process_frame`). Always wrap one-off checks in `timeout 90`, and don't filter away `ERROR`/`SCRIPT ERROR` lines.
+- **Check:** The same check now prints wheel spin, steering and AABB results and exits in seconds.
+
 ### Xiaomi Pad 7 3.2K display GLES3 lag & SSAO fillrate stall (2026-11-02)
 - **Symptom:** game was super laggy (~15-20 FPS) on physical Xiaomi Pad 7 (3200x2136 screen).
 - **Cause:** SSAO, Bloom/Glow, Color Adjustments, and cubemap ReflectionProbe were enabled unconditionally in `main.gd`; at 6.8 million pixels on mobile OpenGL ES 3.0 Compatibility renderer, this stalls the GPU fillrate. In addition, `_park_all_vehicles()` and `_activate_only()` ran redundantly in `_process()` every single frame, and traffic was unconstrained at 25 vehicles.
