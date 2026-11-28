@@ -17,6 +17,12 @@ Code: `scripts/vehicle/` (`vehicle_entry.gd` for getting in and out and the seat
 
 ## Entries
 
+### Bicycle front wheel parented with a stale parent transform (2026-11-29)
+- **Symptom:** The first `indian_roadster_bicycle` build had its front wheel floating 0.35 m ahead of the fork and 0.8 m up.
+- **Cause:** The Blender script parented `Front_Wheel` to `Steering_Assembly` and set `location = axle - parent.matrix_world.translation` in the same script. `matrix_world` is not refreshed until `view_layer.update()`, so it read (0, 0, 0) and the offset was applied twice. This repeats the GT 650 `fw.parent = steer_root` mistake below.
+- **Rule:** After parenting in a script, call `bpy.context.view_layer.update()`, reset `matrix_parent_inverse`, and set `child.location = parent.matrix_world.inverted() @ world_axle`. Then print every part's world origin before you bake or export.
+- **Check:** Spin each wheel 180° and steer 30° in Godot (scratch check on the imported GLB). The wheel's centre must not move, and its bottom must stay at y = 0.
+
 ### Desktop vehicle loading caused memory pressure and driving hitches (2026-11-14)
 
 - **Cause:** Startup instantiated parked cars in distant districts, keeping their meshes and textures in memory. Ambient traffic could also load a model synchronously when a vehicle spawned or changed type.

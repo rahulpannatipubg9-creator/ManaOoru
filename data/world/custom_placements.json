@@ -1559,6 +1559,41 @@
         },
         "placement_reasoning": "Asset 'royal_enfield_continental_gt650' is an authentic 648cc twin cafe racer motorcycle (2,122mm L x 780mm W x 1,065mm H). Authentically placed outside the bustling commercial promenade at Chowrastha Central Junction, facing the junction along a clear pull-away path."
       }
+    },
+    {
+      "id": "gdk_retro_roadster",
+      "skip_on_android": true,
+      "name": "Retro Roadster 350",
+      "model_path": "res://assets/models/roadster/gdk_retro_roadster.glb",
+      "drivable_scene": "res://scenes/vehicles/gdk_retro_roadster.tscn",
+      "category": "vehicles",
+      "location_key": "chowrasta",
+      "location_name": "Chowrastha Urban Promenade",
+      "district": "Central Commercial Hub",
+      "position": [
+        21.0,
+        0.0,
+        -14.2
+      ],
+      "use_ground_height": true,
+      "ground_offset_y": 0.02,
+      "rotation_y_deg": 0.0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "visibility_range_end": 250.0,
+      "metadata": {
+        "source_file": "gdk_retro_roadster.glb",
+        "triangles": 9184,
+        "dimensions": {
+          "width_x": 0.876,
+          "depth_y": 2.004,
+          "height_z": 1.458
+        },
+        "placement_reasoning": "Original in-house 350cc retro roadster, parked 2.5 m beside the Continental GT 650 on the Chowrastha promenade and facing the same pull-away path."
+      }
     }
   ]
 }

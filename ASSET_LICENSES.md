@@ -635,6 +635,36 @@ Includes `electrical_pylon.glb`, `metal_crash_barrier.glb`, `sign_slippery_road.
 - **Specs:** 1,088 triangles, 72.05 KB GLB, 1 draw call, box collision, 50m mobile visibility culling.
 - **Location:** Market Street Pedestrian Verges (`[105.0, 0.0, -35.0]`) in Saturday Market & Commercial Strip.
 
+### Retro Roadster Motorcycle (`gdk_retro_roadster`)
+- **Source:** Original model built in-house via live Blender MCP for Mana Ooru (2026-11-29). Its proportions follow photos of a modern Indian 350 cc retro roadster that the owner supplied. All geometry and textures were made procedurally in Blender. No manufacturer files, photos or textures are used, and there are **no brand marks**: plain two-tone tank, generic blue-ring side badge, blank number plate. Source in `assets/models/roadster/source/gdk_retro_roadster.blend`.
+- **License / Terms:** CC0 / MIT (In-house project asset). Do not add manufacturer logos or wordmarks.
+- **Specs:** 9,184 triangles, 723 KB GLB (textures 300 KB, geometry 413 KB), 1 material (1024 base colour + 512 roughness/metal JPEG). 1.37 m wheelbase, 17-inch wheels, 2.0 x 0.88 x 1.46 m. Nodes: `Root_Roadster` > `Frame_Body`, `Swingarm` > `Wheel_Rear`, `Steering_Assembly` (local up = 25° rake axis) > `Wheel_Front`, plus marker nodes `seat_hip` (0, 0.82, -0.34), `pedal_point` (0, 0.30, -0.02), `left_hand_grip` (0.37, 1.045, 0.255), `right_hand_grip` (-0.37, 1.045, 0.255) in Godot space (front = +Z).
+- **Location:** Rideable via `scenes/vehicles/gdk_retro_roadster.tscn` (`motorcycle.gd`). Parked at Chowrastha Urban Promenade `[21.0, 0, -14.2]` beside the GT 650 (`data/world/custom_placements.json`, `skip_on_android` like the other bikes). Covered by `tests/retro_roadster_regression.gd`.
+
+### Ramagundam Traffic Police Booth & Barricade (`ramagundam_traffic_police_booth`, `ramagundam_traffic_barricade`)
+- **Source:** Modelled in-house via live Blender MCP for Mana Ooru (2026-11-29) from street photos the owner supplied. All textures are original: signs were typeset in Blender with system fonts rendered to images (no font files shipped) and grime is procedural. No photo pixels are used. Source in `assets/models/traffic_police/source/ramagundam_traffic_police_props.blend`.
+- **License / Terms:** CC0 / MIT (In-house project asset). The billboard in the reference photo (a real cement brand ad with real people) was deliberately **not** reproduced. The booth carries an original "WEAR HELMET / SAVE YOUR LIFE" safety poster instead. The police crest is replaced by a generic navy shield, not the official Telangana Police emblem. The slogans and "RAMAGUNDAM TRAFFIC POLICE" text match the photos.
+- **Specs:** Booth: 344 tris, 220 KB GLB, 1 material (1024 JPEG atlas), 1.62 x 1.03 x 3.64 m. Barricade: 990 tris, 249 KB GLB, 2 materials (1024 JPEG atlas + 256 PNG alpha-scissor wire mesh, double-sided), 2.54 x 0.59 x 1.47 m, castor wheels roll along X. Both have their origin at ground centre.
+- **Location:** Not placed in the world yet.
+
+### Telangana State Secretariat (`telangana_secretariat`)
+- **Source:** Modelled in-house via live Blender MCP for Mana Ooru (2026-11-29) from aerial reference photos the owner supplied. Geometry and textures are original: facade bays, arch glass and sandstone were generated procedurally. No photo pixels are used. Source in `assets/models/telangana_secretariat/source/telangana_secretariat.blend`.
+- **License / Terms:** CC0 / MIT (In-house project asset). Depicts a real public building (Dr. B.R. Ambedkar Telangana State Secretariat, Hyderabad). The dome finials are a generic bronze spire, deliberately not the State Emblem of India.
+- **Specs:** 23,630 triangles, 1.0 MB GLB, 13 materials (512 px tiling textures), 150 x 246 x 81 m (porches included). Dimensions are estimated from the photos using parked cars for scale, so they are not surveyed.
+- **Location:** Not placed. The real building is in Hyderabad, and no Godavarikhani footprint is confirmed (see BUILDINGS.md rule 2).
+
+### Indian Roadster Bicycle (`indian_roadster_bicycle`)
+- **Source:** Created in-house via live Blender MCP modeling for Mana Ooru (2026-11-29). Generic black roadster, no brand marks; source in `assets/models/bicycle/source/indian_roadster_bicycle.blend`.
+- **License / Terms:** CC0 / MIT (In-house project asset).
+- **Specs:** 1,840 triangles, 310 KB GLB, 5 nodes under `Root_Bicycle` (`Frame`, `Steering_Assembly` > `Wheel_Front`, `Wheel_Rear`, `Crank_Pedals`) with origins on the steering axis, axles and bottom bracket. 1 shared atlas material (1024 base colour + 512 roughness/metal JPEG). 1.87 m long, 28-inch wheels.
+- **Location:** Not placed in the world yet.
+
+### Godavarikhani Street Tea Stall (`godavarikhani_tea_stall`)
+- **Source:** Created in-house via live Blender MCP modeling for Mana Ooru (2026-11-29). Procedural PBR baked to one atlas; source kept in `assets/models/tea_stall/source/godavarikhani_tea_stall.blend`.
+- **License / Terms:** CC0 / MIT (In-house project asset). Sign font: Arial Black glyphs converted to mesh (shapes only, no font file shipped).
+- **Specs:** 916 triangles, 223 KB GLB, 1 material / 1 draw call (1024 base colour + 512 roughness/metal JPEG), double-sided, origin at ground centre, 2.5 x 2.11 x 2.78 m.
+- **Location:** Not placed in the world yet.
+
 ### Telangana Passenger Auto Rickshaw (`telangana_auto_rickshaw`)
 - **Source:** Created in-house via live Blender MCP modeling for Mana Ooru.
 - **License / Terms:** CC0 / MIT (In-house project asset).
